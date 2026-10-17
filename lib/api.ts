@@ -98,6 +98,46 @@ export interface NotificationListResponse {
   unread_count: number
 }
 
+export type MetricRange = '24h' | '7d'
+
+export interface MonitorMetricPoint {
+  timestamp: string
+  avg_response_ms: number | null
+  success_rate_percent: number | null
+  checks: number
+}
+
+export interface MonitorMetrics {
+  monitor_id: string | number
+  range: MetricRange
+  from: string
+  to: string
+  total_checks: number
+  successful_checks: number
+  failed_checks: number
+  uptime_percent: number | null
+  avg_response_ms: number | null
+  p95_response_ms: number | null
+  min_response_ms: number | null
+  max_response_ms: number | null
+  points: MonitorMetricPoint[]
+}
+
+export interface MonitorCheck {
+  id: string | number
+  checked_at: string
+  success: boolean
+  http_status: number | null
+  response_ms: number | null
+  error_type: string | null
+  error_message: string | null
+}
+
+export interface MonitorCheckListResponse {
+  items: MonitorCheck[]
+  count: number
+}
+
 const rawBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL
 
 if (!rawBaseUrl && process.env.NODE_ENV === 'development') {
@@ -243,9 +283,50 @@ export async function deleteMonitor(id: string | number): Promise<void> {
   })
 }
 
-export async function getIncidents(limit = 50): Promise<IncidentListResponse> {
+export async function getMonitorMetrics(
+  monitorId: string | number,
+  range: MetricRange = '24h',
+): Promise<MonitorMetrics> {
+  return apiFetch<MonitorMetrics>(`/monitors/${monitorId}/metrics?range=${range}`)
+}
+
+export async function getMonitorChecks(
+  monitorId: string | number,
+  limit = 30,
+): Promise<MonitorCheckListResponse> {
+  const res = await apiFetch<MonitorCheckListResponse | MonitorCheck[]>(
+    `/monitors/${monitorId}/checks?limit=${limit}`,
+  )
+  if (Array.isArray(res)) {
+    return { items: res, count: res.length }
+  }
+  return {
+    items: res.items || [],
+    count: typeof res.count === 'number' ? res.count : (res.items || []).length,
+  }
+}
+
+export async function getIncidents(
+  limitOrOptions?: number | { monitorId?: string | number; limit?: number },
+): Promise<IncidentListResponse> {
+  let limit = 50
+  let monitorId: string | number | undefined = undefined
+
+  if (typeof limitOrOptions === 'number') {
+    limit = limitOrOptions
+  } else if (limitOrOptions && typeof limitOrOptions === 'object') {
+    if (typeof limitOrOptions.limit === 'number') limit = limitOrOptions.limit
+    if (limitOrOptions.monitorId !== undefined) monitorId = limitOrOptions.monitorId
+  }
+
+  const query = new URLSearchParams()
+  query.set('limit', String(limit))
+  if (monitorId !== undefined) {
+    query.set('monitor_id', String(monitorId))
+  }
+
   const res = await apiFetch<IncidentListResponse | Incident[]>(
-    `/incidents?limit=${limit}`,
+    `/incidents?${query.toString()}`,
   )
   if (Array.isArray(res)) {
     return { items: res, count: res.length }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   Activity,
   Bell,
@@ -17,18 +17,18 @@ import {
   Plus,
   RefreshCw,
   Server,
-  ShieldCheck,
   Trash2,
   X,
   Zap,
 } from 'lucide-react'
 import {
-  apiBaseUrl,
-  getApiBaseUrl,
   createMonitor,
   deleteMonitor,
+  getApiBaseUrl,
   getIncidents,
   getMonitor,
+  getMonitorChecks,
+  getMonitorMetrics,
   getMonitors,
   getNotifications,
   markAllNotificationsRead,
@@ -36,12 +36,26 @@ import {
   updateMonitor,
   type CreateMonitorPayload,
   type Incident,
+  type MetricRange,
   type Monitor,
+  type MonitorCheck,
+  type MonitorMetrics,
+  type MonitorMetricPoint,
   type MonitorStatus,
   type NotificationItem,
   type UpdateMonitorPayload,
   type User,
 } from '@/lib/api'
+import {
+  formatAbsoluteTime,
+  formatDuration,
+  formatHostname,
+  formatNextCheck,
+  formatRelativeTime,
+  formatResponseTime,
+  formatTimeWithSeconds,
+  formatUptime,
+} from '@/lib/format'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -58,28 +72,6 @@ const intervalOptions: [number, string][] = [
   [1800, '30 minutes'],
   [3600, '1 hour'],
 ]
-
-function relative(value?: string | null): string {
-  if (!value) return '—'
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000))
-  if (seconds < 60) return `${seconds} sec ago`
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours ago`
-  return new Date(value).toLocaleDateString()
-}
-
-function responseTime(value: number | null): string {
-  if (value == null) return '—'
-  return value < 1000 ? `${value} ms` : `${(value / 1000).toFixed(2)} s`
-}
-
-function hostname(url: string): string {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return url
-  }
-}
 
 function initials(user?: User | null): string {
   return (user?.name || user?.email || 'R')
@@ -101,12 +93,22 @@ function StatusBadge({ status }: { status?: MonitorStatus }) {
   )
 }
 
-function ErrorBanner({ message, retry }: { message: string; retry?: () => void }) {
+function ErrorBanner({
+  message,
+  retry,
+}: {
+  message: string
+  retry?: () => void
+}) {
   return (
     <div className="error-banner">
       <CircleAlert size={16} />
       <span>{message}</span>
-      {retry && <button onClick={retry}>Retry</button>}
+      {retry && (
+        <button type="button" onClick={retry}>
+          Retry
+        </button>
+      )}
     </div>
   )
 }
@@ -180,6 +182,10 @@ export default function MonitorApp({
         const fresh = data.items.find((n) => !knownNoticeIdsRef.current.has(n.id))
         if (fresh) {
           setNoticeToast(fresh)
+          // Auto dismiss after 7 seconds
+          window.setTimeout(() => {
+            setNoticeToast((cur) => (cur?.id === fresh.id ? null : cur))
+          }, 7000)
         }
         knownNoticeIdsRef.current = new Set(data.items.map((n) => n.id))
       }
@@ -187,14 +193,16 @@ export default function MonitorApp({
       setNotices(data.items)
       setUnread(data.unread_count)
     } catch {
-      // Keep silent for background polling failures
+      // Background polling silent failure
     }
   }, [])
 
   useEffect(() => {
     refreshNotifications()
     const interval = window.setInterval(() => {
-      refreshNotifications()
+      if (!document.hidden) {
+        refreshNotifications()
+      }
     }, 45000)
 
     const onFocus = () => {
@@ -287,7 +295,7 @@ export default function MonitorApp({
             <span className="live-dot" />
             API connected
           </span>
-          <span className="version">RAYTECH / MONITOR</span>
+          <span className="version">RAYTECH / MONITOR v0.1</span>
         </div>
       </aside>
 
@@ -388,6 +396,26 @@ export default function MonitorApp({
               </span>
               <strong>{noticeToast.title}</strong>
               <p>{noticeToast.message}</p>
+              {noticeToast.monitor_id && (
+                <button
+                  type="button"
+                  style={{
+                    color: 'var(--cyan)',
+                    background: 'transparent',
+                    border: 0,
+                    padding: '4px 0 0',
+                    fontSize: 11,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => {
+                    router.push(`/monitors/${noticeToast.monitor_id}`)
+                    setNoticeToast(null)
+                  }}
+                >
+                  View monitor →
+                </button>
+              )}
             </div>
             <button type="button" onClick={() => setNoticeToast(null)}>
               <X size={15} />
@@ -397,11 +425,16 @@ export default function MonitorApp({
 
         {toastMessage && (
           <div className="alert-toast" style={{ borderColor: 'var(--green)' }}>
-            <div className="toast-icon" style={{ color: 'var(--green)', borderColor: 'var(--green)' }}>
+            <div
+              className="toast-icon"
+              style={{ color: 'var(--green)', borderColor: 'var(--green)' }}
+            >
               <Check size={15} />
             </div>
             <div>
-              <span className="eyebrow" style={{ color: 'var(--green)' }}>SUCCESS</span>
+              <span className="eyebrow" style={{ color: 'var(--green)' }}>
+                SUCCESS
+              </span>
               <strong>{toastMessage}</strong>
             </div>
             <button type="button" onClick={() => setToastMessage(null)}>
@@ -460,7 +493,7 @@ function NotificationPanel({
             <span>
               <strong>{n.title}</strong>
               <small>{n.message}</small>
-              <em>{relative(n.created_at)}</em>
+              <em>{formatRelativeTime(n.created_at)}</em>
             </span>
           </button>
         ))
@@ -471,27 +504,42 @@ function NotificationPanel({
   )
 }
 
-function useMonitors() {
+function useMonitors(pollIntervalMs = 45000) {
   const [data, setData] = useState<Monitor[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (isPolling = false) => {
+    if (!isPolling) setLoading(true)
     try {
       const response = await getMonitors()
       setData(response.items || [])
       setError('')
     } catch {
-      setError('Unable to reach Raytech Monitor API.')
+      if (!isPolling) {
+        setError('Unable to reach Raytech Monitor API.')
+      }
     } finally {
-      setLoading(false)
+      if (!isPolling) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
     load()
-  }, [load])
+    const timer = window.setInterval(() => {
+      if (!document.hidden) {
+        load(true)
+      }
+    }, pollIntervalMs)
+
+    const onFocus = () => load(true)
+    window.addEventListener('focus', onFocus)
+
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [load, pollIntervalMs])
 
   return { data, loading, error, load, setData }
 }
@@ -531,19 +579,21 @@ function MonitorRow({
   monitor: Monitor
   onClick: () => void
 }) {
+  const nextCheck = formatNextCheck(monitor.next_check_at, monitor.is_active)
+
   return (
     <button type="button" className="monitor-row" onClick={onClick}>
       <div className="monitor-name">
         <StatusBadge status={monitor.status} />
         <strong>{monitor.name}</strong>
-        <span>{hostname(monitor.url)}</span>
+        <span>{formatHostname(monitor.url)}</span>
       </div>
       <span className="mono">{monitor.last_http_status ?? '—'}</span>
-      <span className="mono">{responseTime(monitor.last_response_ms)}</span>
-      <span className="muted">
+      <span className="mono">{formatResponseTime(monitor.last_response_ms)}</span>
+      <span className="muted" title={nextCheck.tooltip}>
         {monitor.status === 'unknown'
           ? 'Waiting for first check'
-          : relative(monitor.last_checked_at)}
+          : formatRelativeTime(monitor.last_checked_at)}
       </span>
       <ChevronRight size={16} className="row-chevron" />
     </button>
@@ -557,7 +607,7 @@ function Overview({
   router: ReturnType<typeof useRouter>
   onShowToast: (msg: string) => void
 }) {
-  const { data, loading, error, load } = useMonitors()
+  const { data, loading, error, load } = useMonitors(45000)
   const [modal, setModal] = useState(false)
 
   const state = data.some((m) => m.status === 'down')
@@ -592,7 +642,7 @@ function Overview({
         </button>
       </div>
 
-      {error && <ErrorBanner message={error} retry={load} />}
+      {error && <ErrorBanner message={error} retry={() => load()} />}
 
       {loading ? (
         <SkeletonList />
@@ -666,7 +716,7 @@ function Monitors({
   router: ReturnType<typeof useRouter>
   onShowToast: (msg: string) => void
 }) {
-  const { data, loading, error, load } = useMonitors()
+  const { data, loading, error, load } = useMonitors(45000)
   const [modal, setModal] = useState(false)
   const [editing, setEditing] = useState<Monitor | null>(null)
 
@@ -713,7 +763,7 @@ function Monitors({
         </button>
       </div>
 
-      {error && <ErrorBanner message={error} retry={load} />}
+      {error && <ErrorBanner message={error} retry={() => load()} />}
 
       {loading ? (
         <SkeletonList />
@@ -989,6 +1039,268 @@ function MonitorForm({
   )
 }
 
+function ResponseTimeChart({
+  points,
+}: {
+  points: MonitorMetricPoint[]
+}) {
+  const [hoveredPoint, setHoveredPoint] = useState<MonitorMetricPoint | null>(null)
+  const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
+
+  const validPoints = useMemo(
+    () => points.filter((p) => p.avg_response_ms != null),
+    [points],
+  )
+
+  if (!points.length || !validPoints.length) {
+    return (
+      <div
+        className="empty-state"
+        style={{ padding: '36px 20px', borderStyle: 'solid' }}
+      >
+        <div
+          className="empty-mark"
+          style={{ width: 34, height: 34, margin: '0 auto 12px' }}
+        >
+          <Clock3 size={17} />
+        </div>
+        <h4 style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 500 }}>
+          Waiting for monitoring data.
+        </h4>
+        <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>
+          Metrics will appear after Raytech Monitor completes several checks.
+        </p>
+      </div>
+    )
+  }
+
+  const values = validPoints.map((p) => p.avg_response_ms as number)
+  const maxVal = Math.max(10, Math.ceil(Math.max(...values) * 1.2))
+  const minVal = 0
+
+  const width = 640
+  const height = 180
+  const padLeft = 45
+  const padRight = 15
+  const padTop = 15
+  const padBottom = 25
+  const chartWidth = width - padLeft - padRight
+  const chartHeight = height - padTop - padBottom
+
+  const coords = points.map((p, i) => {
+    const x =
+      padLeft +
+      (points.length > 1
+        ? (i / (points.length - 1)) * chartWidth
+        : chartWidth / 2)
+    const y =
+      p.avg_response_ms != null
+        ? padTop +
+          chartHeight -
+          ((p.avg_response_ms - minVal) / (maxVal - minVal)) * chartHeight
+        : null
+    return { ...p, x, y }
+  })
+
+  let pathD = ''
+  let currentSegmentStarted = false
+
+  coords.forEach((pt) => {
+    if (pt.y != null) {
+      if (!currentSegmentStarted) {
+        pathD += `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} `
+        currentSegmentStarted = true
+      } else {
+        pathD += `L ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} `
+      }
+    } else {
+      currentSegmentStarted = false
+    }
+  })
+
+  const ticks = [0, 0.33, 0.66, 1].map((ratio) => {
+    const val = minVal + ratio * (maxVal - minVal)
+    const y = padTop + chartHeight - ratio * chartHeight
+    return { val, y }
+  })
+
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    const mouseX = ((e.clientX - rect.left) / rect.width) * width
+    let closest = coords[0]
+    let minDist = Math.abs(coords[0].x - mouseX)
+    coords.forEach((pt) => {
+      const dist = Math.abs(pt.x - mouseX)
+      if (dist < minDist) {
+        minDist = dist
+        closest = pt
+      }
+    })
+    if (closest) {
+      setHoveredPoint(closest)
+      const ratioX = (closest.x / width) * 100
+      const ratioY = ((closest.y ?? padTop + chartHeight / 2) / height) * 100
+      setHoverPos({ x: ratioX, y: ratioY })
+    }
+  }
+
+  const handleMouseLeave = () => {
+    setHoveredPoint(null)
+    setHoverPos(null)
+  }
+
+  return (
+    <div className="chart-card">
+      <div className="chart-wrapper">
+        <svg
+          className="chart-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          onMouseMove={handleMouseMove}
+          onMouseLeave={handleMouseLeave}
+        >
+          {ticks.map((t, i) => (
+            <g key={i}>
+              <line
+                x1={padLeft}
+                y1={t.y}
+                x2={width - padRight}
+                y2={t.y}
+                stroke="var(--line)"
+                strokeDasharray="2 3"
+              />
+              <text
+                x={padLeft - 8}
+                y={t.y + 3}
+                fill="var(--faint)"
+                fontSize="9"
+                fontFamily="monospace"
+                textAnchor="end"
+              >
+                {t.val >= 1000 ? `${(t.val / 1000).toFixed(1)}s` : `${Math.round(t.val)}ms`}
+              </text>
+            </g>
+          ))}
+
+          {pathD && (
+            <path
+              d={pathD}
+              fill="none"
+              stroke="var(--cyan)"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+
+          {coords.map((pt, i) =>
+            pt.y != null ? (
+              <circle
+                key={i}
+                cx={pt.x}
+                cy={pt.y}
+                r={hoveredPoint?.timestamp === pt.timestamp ? 4 : 2}
+                fill={hoveredPoint?.timestamp === pt.timestamp ? '#fff' : 'var(--cyan)'}
+                stroke="var(--bg)"
+                strokeWidth="1"
+              />
+            ) : null,
+          )}
+
+          {hoveredPoint && hoverPos && (
+            <line
+              x1={(hoverPos.x / 100) * width}
+              y1={padTop}
+              x2={(hoverPos.x / 100) * width}
+              y2={padTop + chartHeight}
+              stroke="var(--line-bright)"
+              strokeDasharray="2 2"
+            />
+          )}
+
+          {points.length > 0 && (
+            <>
+              <text
+                x={padLeft}
+                y={height - 6}
+                fill="var(--faint)"
+                fontSize="9"
+                fontFamily="monospace"
+                textAnchor="start"
+              >
+                {new Date(points[0].timestamp).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: false,
+                })}
+              </text>
+              {points.length > 2 && (
+                <text
+                  x={padLeft + chartWidth / 2}
+                  y={height - 6}
+                  fill="var(--faint)"
+                  fontSize="9"
+                  fontFamily="monospace"
+                  textAnchor="middle"
+                >
+                  {new Date(
+                    points[Math.floor(points.length / 2)].timestamp,
+                  ).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                  })}
+                </text>
+              )}
+              <text
+                x={width - padRight}
+                y={height - 6}
+                fill="var(--faint)"
+                fontSize="9"
+                fontFamily="monospace"
+                textAnchor="end"
+              >
+                {new Date(points[points.length - 1].timestamp).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: false,
+                })}
+              </text>
+            </>
+          )}
+        </svg>
+
+        {hoveredPoint && hoverPos && (
+          <div
+            className="chart-tooltip"
+            style={{
+              left: `${hoverPos.x}%`,
+              top: `${Math.max(12, hoverPos.y)}%`,
+            }}
+          >
+            <span className="chart-tooltip-time">
+              {new Date(hoveredPoint.timestamp).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+              })}
+            </span>
+            <span className="chart-tooltip-val">
+              {formatResponseTime(hoveredPoint.avg_response_ms)}
+            </span>
+            <span className="chart-tooltip-meta">
+              {hoveredPoint.success_rate_percent != null
+                ? `${hoveredPoint.success_rate_percent}% successful`
+                : 'No checks'}{' '}
+              ({hoveredPoint.checks} checks)
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function Detail({
   id,
   router,
@@ -1004,24 +1316,123 @@ function Detail({
   const [deleting, setDeleting] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
 
-  const load = useCallback(async () => {
+  // v0.1 Performance Metrics
+  const [range, setRange] = useState<MetricRange>('24h')
+  const [metrics, setMetrics] = useState<MonitorMetrics | null>(null)
+  const [metricsLoading, setMetricsLoading] = useState(true)
+  const [metricsError, setMetricsError] = useState('')
+
+  // v0.1 Recent Checks
+  const [checks, setChecks] = useState<MonitorCheck[]>([])
+  const [checksLoading, setChecksLoading] = useState(true)
+  const [checksError, setChecksError] = useState('')
+
+  // v0.1 Incidents for this monitor
+  const [incidents, setIncidents] = useState<Incident[]>([])
+  const [incidentsLoading, setIncidentsLoading] = useState(true)
+  const [incidentsError, setIncidentsError] = useState('')
+
+  // Load core monitor details
+  const loadMonitor = useCallback(async (isPolling = false) => {
+    if (!isPolling) setError('')
     try {
       const data = await getMonitor(id)
       setMonitor(data)
-      setError('')
     } catch {
-      setError('Unable to reach Raytech Monitor API.')
+      if (!isPolling) {
+        setError('Unable to reach Raytech Monitor API.')
+      }
     }
   }, [id])
 
+  // Load metrics
+  const loadMetrics = useCallback(
+    async (targetRange: MetricRange = range) => {
+      setMetricsLoading(true)
+      setMetricsError('')
+      try {
+        const res = await getMonitorMetrics(id, targetRange)
+        setMetrics(res)
+      } catch {
+        setMetricsError('Unable to load performance metrics.')
+      } finally {
+        setMetricsLoading(false)
+      }
+    },
+    [id, range],
+  )
+
+  // Load recent checks
+  const loadChecks = useCallback(async () => {
+    setChecksLoading(true)
+    setChecksError('')
+    try {
+      const res = await getMonitorChecks(id, 30)
+      setChecks(res.items || [])
+    } catch {
+      setChecksError('Unable to load recent checks.')
+    } finally {
+      setChecksLoading(false)
+    }
+  }, [id])
+
+  // Load incidents for this monitor
+  const loadIncidents = useCallback(async () => {
+    setIncidentsLoading(true)
+    setIncidentsError('')
+    try {
+      const res = await getIncidents({ monitorId: id, limit: 10 })
+      setIncidents(res.items || [])
+    } catch {
+      setIncidentsError('Unable to load incident history.')
+    } finally {
+      setIncidentsLoading(false)
+    }
+  }, [id])
+
+  // Initial mount load
   useEffect(() => {
-    load()
-  }, [load])
+    loadMonitor()
+    loadMetrics(range)
+    loadChecks()
+    loadIncidents()
+  }, [loadMonitor, loadMetrics, loadChecks, loadIncidents, range])
+
+  // Polling: monitor status every 30s, metrics & checks & incidents every 60s
+  useEffect(() => {
+    const statusTimer = window.setInterval(() => {
+      if (!document.hidden) {
+        loadMonitor(true)
+      }
+    }, 30000)
+
+    const fullTimer = window.setInterval(() => {
+      if (!document.hidden) {
+        loadMetrics(range)
+        loadChecks()
+        loadIncidents()
+      }
+    }, 60000)
+
+    const onFocus = () => {
+      loadMonitor(true)
+      loadMetrics(range)
+      loadChecks()
+      loadIncidents()
+    }
+    window.addEventListener('focus', onFocus)
+
+    return () => {
+      clearInterval(statusTimer)
+      clearInterval(fullTimer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [loadMonitor, loadMetrics, loadChecks, loadIncidents, range])
 
   if (error) {
     return (
       <section className="page-section">
-        <ErrorBanner message={error} retry={load} />
+        <ErrorBanner message={error} retry={() => loadMonitor()} />
       </section>
     )
   }
@@ -1071,6 +1482,8 @@ function Detail({
     }
   }
 
+  const nextCheck = formatNextCheck(monitor.next_check_at, monitor.is_active)
+
   return (
     <section className="page-section">
       <button
@@ -1081,9 +1494,12 @@ function Detail({
         ← Back to monitors
       </button>
 
+      {/* Header */}
       <div className="detail-head">
         <div>
-          <span className="eyebrow">MONITOR / {String(monitor.id).slice(0, 8)}</span>
+          <span className="eyebrow">
+            MONITOR / {String(monitor.id).slice(0, 8)}
+          </span>
           <h2>{monitor.name}</h2>
           <a href={monitor.url} target="_blank" rel="noreferrer">
             {monitor.url}
@@ -1093,6 +1509,7 @@ function Detail({
         <StatusBadge status={monitor.status} />
       </div>
 
+      {/* Actions */}
       <div className="detail-actions">
         <button
           type="button"
@@ -1126,6 +1543,7 @@ function Detail({
         </button>
       </div>
 
+      {/* Current Status | Configuration */}
       <div className="detail-grid">
         <div className="detail-block">
           <span className="eyebrow">CURRENT STATUS</span>
@@ -1149,26 +1567,19 @@ function Detail({
             </div>
             <div>
               <span>Response time</span>
-              <strong>{responseTime(monitor.last_response_ms)}</strong>
+              <strong>{formatResponseTime(monitor.last_response_ms)}</strong>
             </div>
             <div>
               <span>Last checked</span>
               <strong>
                 {monitor.status === 'unknown'
                   ? 'Waiting for first check'
-                  : relative(monitor.last_checked_at)}
+                  : formatRelativeTime(monitor.last_checked_at)}
               </strong>
             </div>
             <div>
               <span>Next check</span>
-              <strong>
-                {monitor.next_check_at
-                  ? new Date(monitor.next_check_at).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
-                  : '—'}
-              </strong>
+              <strong title={nextCheck.tooltip}>{nextCheck.label}</strong>
             </div>
           </div>
         </div>
@@ -1202,6 +1613,192 @@ function Detail({
         </div>
       </div>
 
+      {/* 01 Performance Summary */}
+      <div className="detail-section">
+        <div className="detail-section-head">
+          <div className="detail-section-title">
+            <span className="eyebrow">01 / PERFORMANCE</span>
+            <h3>Performance Summary</h3>
+          </div>
+          <div className="range-toggle">
+            <button
+              type="button"
+              className={`range-btn ${range === '24h' ? 'active' : ''}`}
+              onClick={() => {
+                setRange('24h')
+                loadMetrics('24h')
+              }}
+            >
+              24H
+            </button>
+            <button
+              type="button"
+              className={`range-btn ${range === '7d' ? 'active' : ''}`}
+              onClick={() => {
+                setRange('7d')
+                loadMetrics('7d')
+              }}
+            >
+              7D
+            </button>
+          </div>
+        </div>
+
+        {metricsError ? (
+          <ErrorBanner message={metricsError} retry={() => loadMetrics(range)} />
+        ) : metricsLoading ? (
+          <div className="skeleton metrics-skeleton" />
+        ) : (
+          <div className="metrics" style={{ margin: '0 0 10px' }}>
+            <div className="metric">
+              <span>UPTIME</span>
+              <strong>{formatUptime(metrics?.uptime_percent)}</strong>
+            </div>
+            <div className="metric">
+              <span>AVG RESPONSE</span>
+              <strong>{formatResponseTime(metrics?.avg_response_ms)}</strong>
+            </div>
+            <div className="metric">
+              <span>P95 RESPONSE</span>
+              <strong>{formatResponseTime(metrics?.p95_response_ms)}</strong>
+            </div>
+            <div className="metric">
+              <span>CHECKS</span>
+              <strong>{metrics?.total_checks ?? '—'}</strong>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 02 Response Time */}
+      <div className="detail-section">
+        <div className="detail-section-head">
+          <div className="detail-section-title">
+            <span className="eyebrow">02 / LATENCY</span>
+            <h3>Response Time</h3>
+          </div>
+        </div>
+
+        {metricsError ? (
+          <ErrorBanner message={metricsError} retry={() => loadMetrics(range)} />
+        ) : metricsLoading ? (
+          <div className="skeleton" style={{ height: 210 }} />
+        ) : (
+          <ResponseTimeChart
+            points={metrics?.points || []}
+          />
+        )}
+      </div>
+
+      {/* 03 Recent Checks */}
+      <div className="detail-section">
+        <div className="detail-section-head">
+          <div className="detail-section-title">
+            <span className="eyebrow">03 / LOGS</span>
+            <h3>Recent Checks</h3>
+          </div>
+          <button
+            type="button"
+            className="secondary-button"
+            style={{ padding: '5px 9px', fontSize: 11 }}
+            onClick={() => loadChecks()}
+          >
+            <RefreshCw size={12} />
+            Refresh
+          </button>
+        </div>
+
+        {checksError ? (
+          <ErrorBanner message={checksError} retry={() => loadChecks()} />
+        ) : checksLoading ? (
+          <SkeletonList />
+        ) : checks.length ? (
+          <div className="checks-table-wrap">
+            <div className="checks-table-head">
+              <span>TIME</span>
+              <span>HTTP</span>
+              <span>RESPONSE</span>
+              <span>RESULT</span>
+            </div>
+            {checks.map((chk) => (
+              <div key={chk.id} className="check-item-row">
+                <span title={formatAbsoluteTime(chk.checked_at)} className="mono">
+                  {formatTimeWithSeconds(chk.checked_at)}
+                </span>
+                <span className="mono">{chk.http_status ?? '—'}</span>
+                <span className="mono">{formatResponseTime(chk.response_ms)}</span>
+                <div className="check-result-cell">
+                  <span
+                    className={`check-dot ${chk.success ? 'success' : 'failed'}`}
+                  />
+                  <span>{chk.success ? 'Success' : 'Failed'}</span>
+                  {!chk.success && chk.error_type && (
+                    <span className="check-error-text">
+                      ({chk.error_type})
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Empty
+            title="No checks recorded yet."
+            copy="Checks will appear here once the monitoring worker tests your service."
+          />
+        )}
+      </div>
+
+      {/* 04 Incident History */}
+      <div className="detail-section">
+        <div className="detail-section-head">
+          <div className="detail-section-title">
+            <span className="eyebrow">04 / INCIDENTS</span>
+            <h3>Incident History</h3>
+          </div>
+        </div>
+
+        {incidentsError ? (
+          <ErrorBanner message={incidentsError} retry={() => loadIncidents()} />
+        ) : incidentsLoading ? (
+          <SkeletonList />
+        ) : incidents.length ? (
+          <div className="checks-table-wrap">
+            <div className="incident-history-head">
+              <span>STATUS</span>
+              <span>STARTED</span>
+              <span>DURATION</span>
+              <span>CAUSE</span>
+            </div>
+            {incidents.map((inc) => (
+              <div key={inc.id} className="incident-history-row">
+                <div>
+                  <span className={`incident-status ${inc.status}`}>
+                    {inc.status === 'open' ? 'ACTIVE INCIDENT' : 'RESOLVED'}
+                  </span>
+                </div>
+                <span title={formatAbsoluteTime(inc.started_at)} className="mono">
+                  {formatRelativeTime(inc.started_at)}
+                </span>
+                <span className="mono">
+                  {inc.status === 'open'
+                    ? 'Ongoing'
+                    : formatDuration(inc.duration_seconds)}
+                </span>
+                <span style={{ color: 'var(--muted)', fontSize: 12 }}>
+                  {inc.cause}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Empty
+            title="No incidents"
+            copy="No service disruptions recorded for this monitor."
+          />
+        )}
+      </div>
+
       {editing && (
         <MonitorForm
           monitor={monitor}
@@ -1221,22 +1818,40 @@ function Incidents() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Incident | null>(null)
+  const [, setTicker] = useState(0)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (isPolling = false) => {
+    if (!isPolling) setLoading(true)
     try {
       const data = await getIncidents(50)
       setItems(data.items || [])
       setError('')
     } catch {
-      setError('Unable to reach Raytech Monitor API.')
+      if (!isPolling) {
+        setError('Unable to reach Raytech Monitor API.')
+      }
     } finally {
-      setLoading(false)
+      if (!isPolling) setLoading(false)
     }
   }, [])
 
   useEffect(() => {
     load()
+    // Periodic refresh and active incident duration ticker (every 30s)
+    const timer = window.setInterval(() => {
+      setTicker((n) => n + 1)
+      if (!document.hidden) {
+        load(true)
+      }
+    }, 30000)
+
+    const onFocus = () => load(true)
+    window.addEventListener('focus', onFocus)
+
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [load])
 
   const sorted = [...items].sort(
@@ -1253,50 +1868,55 @@ function Incidents() {
         </div>
       </div>
 
-      {error && <ErrorBanner message={error} retry={load} />}
+      {error && <ErrorBanner message={error} retry={() => load()} />}
 
       {loading ? (
         <SkeletonList />
       ) : sorted.length ? (
         <div className="incident-list">
-          {sorted.map((incident) => (
-            <button
-              type="button"
-              className="incident-row"
-              key={incident.id}
-              onClick={() =>
-                setSelected(selected?.id === incident.id ? null : incident)
-              }
-            >
-              <div>
-                <span className={`incident-status ${incident.status}`}>
-                  {incident.status === 'open' ? 'ACTIVE INCIDENT' : 'RESOLVED'}
-                </span>
-                <strong>{incident.monitor_name}</strong>
-                <span>{incident.cause}</span>
-              </div>
-              <div>
-                <small>Started</small>
-                <b>
-                  {new Date(incident.started_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
-                </b>
-              </div>
-              <div>
-                <small>Duration</small>
-                <b>
-                  {incident.duration_seconds
-                    ? `${Math.floor(incident.duration_seconds / 60)}m ${
-                        incident.duration_seconds % 60
-                      }s`
-                    : 'Ongoing'}
-                </b>
-              </div>
-              <ChevronRight size={16} />
-            </button>
-          ))}
+          {sorted.map((incident) => {
+            const isOngoing = incident.status === 'open'
+            const ongoingSeconds = isOngoing
+              ? Math.max(
+                  0,
+                  (Date.now() - new Date(incident.started_at).getTime()) / 1000,
+                )
+              : incident.duration_seconds
+
+            return (
+              <button
+                type="button"
+                className="incident-row"
+                key={incident.id}
+                onClick={() =>
+                  setSelected(selected?.id === incident.id ? null : incident)
+                }
+              >
+                <div>
+                  <span className={`incident-status ${incident.status}`}>
+                    {isOngoing ? 'ACTIVE INCIDENT' : 'RESOLVED'}
+                  </span>
+                  <strong>{incident.monitor_name}</strong>
+                  <span>{incident.cause}</span>
+                </div>
+                <div>
+                  <small>Started</small>
+                  <b>
+                    {new Date(incident.started_at).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    })}
+                  </b>
+                </div>
+                <div>
+                  <small>Duration</small>
+                  <b>{formatDuration(ongoingSeconds)}</b>
+                </div>
+                <ChevronRight size={16} />
+              </button>
+            )
+          })}
 
           {selected && (
             <div className="incident-detail">
@@ -1317,20 +1937,39 @@ function Incidents() {
                   <strong>{selected.cause}</strong>
                 </span>
                 <span>
+                  Started
+                  <strong>{formatAbsoluteTime(selected.started_at)}</strong>
+                </span>
+                <span>
+                  Resolved
+                  <strong>
+                    {selected.resolved_at
+                      ? formatAbsoluteTime(selected.resolved_at)
+                      : 'Ongoing'}
+                  </strong>
+                </span>
+                <span>
+                  Duration
+                  <strong>
+                    {selected.status === 'open'
+                      ? formatDuration(
+                          Math.max(
+                            0,
+                            (Date.now() -
+                              new Date(selected.started_at).getTime()) /
+                              1000,
+                          ),
+                        )
+                      : formatDuration(selected.duration_seconds)}
+                  </strong>
+                </span>
+                <span>
                   Initial HTTP
                   <strong>{selected.start_http_status ?? '—'}</strong>
                 </span>
                 <span>
                   Last HTTP
                   <strong>{selected.last_http_status ?? '—'}</strong>
-                </span>
-                <span>
-                  Resolved
-                  <strong>
-                    {selected.resolved_at
-                      ? relative(selected.resolved_at)
-                      : 'Ongoing'}
-                  </strong>
                 </span>
               </div>
             </div>
