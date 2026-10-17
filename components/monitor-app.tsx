@@ -1928,25 +1928,46 @@ function Detail({
   const monitorStatusRef = useRef<MonitorStatus | undefined>(undefined)
   const monitorSslStatusRef = useRef<SSLStatus | undefined>(undefined)
   const monitorSslEnabledRef = useRef<boolean | undefined>(undefined)
+  const rangeRef = useRef<MetricRange>(range)
+  const sslDetailsRef = useRef<SSLDetails | null>(null)
+  const monitorLoadedRef = useRef(false)
+
   monitorStatusRef.current = monitor?.status
   monitorSslStatusRef.current = monitor?.ssl_status
   monitorSslEnabledRef.current = monitor?.ssl_monitoring_enabled
+  rangeRef.current = range
+  sslDetailsRef.current = sslDetails
+
+  // Dedicated mount lifecycle effect
+  useEffect(() => {
+    isMountedRef.current = true
+    return () => {
+      isMountedRef.current = false
+    }
+  }, [])
 
   // Load metrics
   const loadMetrics = useCallback(
-    async (targetRange: MetricRange = range) => {
+    async (targetRange?: MetricRange) => {
+      const activeRange = targetRange || rangeRef.current
       setMetricsLoading(true)
       setMetricsError('')
       try {
-        const res = await getMonitorMetrics(id, targetRange)
-        if (isMountedRef.current) setMetrics(res)
+        const res = await getMonitorMetrics(id, activeRange)
+        if (isMountedRef.current) {
+          setMetrics(res)
+        }
       } catch {
-        if (isMountedRef.current) setMetricsError('Unable to load performance metrics.')
+        if (isMountedRef.current) {
+          setMetricsError('Unable to load performance metrics.')
+        }
       } finally {
-        if (isMountedRef.current) setMetricsLoading(false)
+        if (isMountedRef.current) {
+          setMetricsLoading(false)
+        }
       }
     },
-    [id, range],
+    [id],
   )
 
   // Load recent checks
@@ -1955,11 +1976,17 @@ function Detail({
     setChecksError('')
     try {
       const res = await getMonitorChecks(id, 30)
-      if (isMountedRef.current) setChecks(res.items || [])
+      if (isMountedRef.current) {
+        setChecks(res.items || [])
+      }
     } catch {
-      if (isMountedRef.current) setChecksError('Unable to load recent checks.')
+      if (isMountedRef.current) {
+        setChecksError('Unable to load recent checks.')
+      }
     } finally {
-      if (isMountedRef.current) setChecksLoading(false)
+      if (isMountedRef.current) {
+        setChecksLoading(false)
+      }
     }
   }, [id])
 
@@ -1969,11 +1996,17 @@ function Detail({
     setHbEventsError('')
     try {
       const res = await getHeartbeatEvents(id, 30)
-      if (isMountedRef.current) setHbEvents(res.items || [])
+      if (isMountedRef.current) {
+        setHbEvents(res.items || [])
+      }
     } catch {
-      if (isMountedRef.current) setHbEventsError('Unable to load heartbeat history.')
+      if (isMountedRef.current) {
+        setHbEventsError('Unable to load heartbeat history.')
+      }
     } finally {
-      if (isMountedRef.current) setHbEventsLoading(false)
+      if (isMountedRef.current) {
+        setHbEventsLoading(false)
+      }
     }
   }, [id])
 
@@ -1983,11 +2016,17 @@ function Detail({
     setIncidentsError('')
     try {
       const res = await getIncidents({ monitorId: id, limit: 10 })
-      if (isMountedRef.current) setIncidents(res.items || [])
+      if (isMountedRef.current) {
+        setIncidents(res.items || [])
+      }
     } catch {
-      if (isMountedRef.current) setIncidentsError('Unable to load incident history.')
+      if (isMountedRef.current) {
+        setIncidentsError('Unable to load incident history.')
+      }
     } finally {
-      if (isMountedRef.current) setIncidentsLoading(false)
+      if (isMountedRef.current) {
+        setIncidentsLoading(false)
+      }
     }
   }, [id])
 
@@ -1997,11 +2036,15 @@ function Detail({
     setSslLoading(true)
     try {
       const res = await getMonitorSSL(id)
-      if (isMountedRef.current) setSslDetails(res)
+      if (isMountedRef.current) {
+        setSslDetails(res)
+      }
     } catch {
       // Non-blocking
     } finally {
-      if (isMountedRef.current) setSslLoading(false)
+      if (isMountedRef.current) {
+        setSslLoading(false)
+      }
     }
   }, [id])
 
@@ -2023,22 +2066,24 @@ function Detail({
 
         setMonitor(data)
 
-        // Status transition detected!
-        if (prev !== null && prev !== data.status) {
+        const isFirstLoad = !monitorLoadedRef.current
+        monitorLoadedRef.current = true
+
+        // Initial load or status transition detected!
+        if (isFirstLoad || (prev !== null && prev !== data.status)) {
+          loadIncidents()
           if (data.type === 'heartbeat') {
             loadHeartbeatEvents()
-            loadIncidents()
           } else {
-            loadMetrics(range)
+            loadMetrics(rangeRef.current)
             loadChecks()
-            loadIncidents()
           }
         }
 
         // SSL transition or initial successful load
         if (
           data.ssl_monitoring_enabled &&
-          (prevSsl !== data.ssl_status || (data.ssl_status !== 'unknown' && !sslDetails))
+          (prevSsl !== data.ssl_status || (data.ssl_status !== 'unknown' && !sslDetailsRef.current))
         ) {
           loadSSLDetails()
         }
@@ -2049,19 +2094,12 @@ function Detail({
         }
       }
     },
-    [id, loadMetrics, loadChecks, loadHeartbeatEvents, loadIncidents, loadSSLDetails, range, sslDetails],
+    [id, loadMetrics, loadChecks, loadHeartbeatEvents, loadIncidents, loadSSLDetails],
   )
 
   // Polling loop: adaptive status (2s for unknown / pending, 15s for normal)
   useEffect(() => {
     loadMonitor(false)
-    loadIncidents()
-    if (monitor?.type === 'heartbeat') {
-      loadHeartbeatEvents()
-    } else {
-      loadMetrics(range)
-      loadChecks()
-    }
 
     const scheduleNextStatus = () => {
       if (pollTimerRef.current !== null) {
@@ -2104,16 +2142,10 @@ function Detail({
 
     scheduleNextStatus()
 
-    // Background interval: 60s for metrics, checks, incidents, or hbEvents
+    // Background interval: 60s for metrics, checks, incidents
     const fullTimer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
-        loadIncidents()
-        if (monitor?.type === 'heartbeat') {
-          loadHeartbeatEvents()
-        } else {
-          loadMetrics(range)
-          loadChecks()
-        }
+        loadMonitor(true)
       }
     }, 60000)
     fullTimerRef.current = fullTimer
@@ -2121,13 +2153,6 @@ function Detail({
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         loadMonitor(true)
-        loadIncidents()
-        if (monitor?.type === 'heartbeat') {
-          loadHeartbeatEvents()
-        } else {
-          loadMetrics(range)
-          loadChecks()
-        }
         scheduleNextStatus()
       } else {
         if (pollTimerRef.current !== null) {
@@ -2139,13 +2164,6 @@ function Detail({
 
     const handleFocus = () => {
       loadMonitor(true)
-      loadIncidents()
-      if (monitor?.type === 'heartbeat') {
-        loadHeartbeatEvents()
-      } else {
-        loadMetrics(range)
-        loadChecks()
-      }
       scheduleNextStatus()
     }
 
@@ -2153,17 +2171,18 @@ function Detail({
     window.addEventListener('focus', handleFocus)
 
     return () => {
-      isMountedRef.current = false
       if (pollTimerRef.current !== null) {
         window.clearTimeout(pollTimerRef.current)
+        pollTimerRef.current = null
       }
       if (fullTimerRef.current !== null) {
         window.clearInterval(fullTimerRef.current)
+        fullTimerRef.current = null
       }
       document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('focus', handleFocus)
     }
-  }, [id, loadMonitor, loadMetrics, loadChecks, loadHeartbeatEvents, loadIncidents, range, monitor?.type])
+  }, [id, loadMonitor])
 
   if (error) {
     return (
