@@ -11,6 +11,7 @@ import {
   Clock3,
   Copy,
   ExternalLink,
+  Globe,
   LogOut,
   Lock,
   Menu,
@@ -73,6 +74,7 @@ import {
   formatUptime,
 } from '@/lib/format'
 import SettingsView from '@/components/settings-view'
+import StatusPagesView from '@/components/status-pages-view'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -263,9 +265,11 @@ export default function MonitorApp({
         ? 'incidents'
         : pathname === '/settings'
           ? 'settings'
-          : pathname.startsWith('/monitors/')
-            ? 'detail'
-            : 'overview'
+          : pathname === '/status-pages'
+            ? 'status-pages'
+            : pathname.startsWith('/monitors/')
+              ? 'detail'
+              : 'overview'
 
   const title =
     page === 'overview'
@@ -276,7 +280,9 @@ export default function MonitorApp({
           ? 'Incidents'
           : page === 'settings'
             ? 'Settings'
-            : 'Monitor detail'
+            : page === 'status-pages'
+              ? 'Status Pages'
+              : 'Monitor detail'
 
   return (
     <div className="app-shell">
@@ -331,6 +337,17 @@ export default function MonitorApp({
           >
             <CircleAlert size={16} />
             Incidents
+          </button>
+          <button
+            type="button"
+            className={page === 'status-pages' ? 'active' : ''}
+            onClick={() => {
+              router.push('/status-pages')
+              setMobileNav(false)
+            }}
+          >
+            <Globe size={16} />
+            Status Pages
           </button>
           <button
             type="button"
@@ -511,6 +528,9 @@ export default function MonitorApp({
             <Monitors router={router} onShowToast={showToast} />
           )}
           {page === 'incidents' && <Incidents />}
+          {page === 'status-pages' && (
+            <StatusPagesView user={user} onShowToast={showToast} />
+          )}
           {page === 'settings' && (
             <SettingsView user={user} onShowToast={showToast} />
           )}

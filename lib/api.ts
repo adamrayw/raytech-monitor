@@ -570,3 +570,176 @@ export async function getEmailHistory(limit = 20): Promise<EmailHistoryResponse>
   return apiFetch<EmailHistoryResponse>(`/settings/notifications/email-history?limit=${limit}`)
 }
 
+// ----------------------------------------------------
+// Public Status Page Types & APIs (v0.5)
+// ----------------------------------------------------
+
+export interface StatusPageMonitorItem {
+  monitor_id: number
+  display_name?: string | null
+  display_order?: number
+}
+
+export interface StatusPageMonitor {
+  id: number
+  monitor_id: number
+  monitor_name: string
+  monitor_type: string
+  display_name?: string | null
+  display_order: number
+  current_status: string
+}
+
+export interface StatusPage {
+  id: number
+  name: string
+  slug: string
+  description?: string | null
+  accent_color: string
+  logo_url?: string | null
+  is_published: boolean
+  show_incident_history: boolean
+  monitor_count: number
+  public_url: string
+  created_at: string
+  updated_at: string
+  monitors?: StatusPageMonitor[]
+}
+
+export interface CreateStatusPagePayload {
+  name: string
+  slug: string
+  description?: string | null
+  accent_color?: string
+  logo_url?: string | null
+  is_published?: boolean
+  show_incident_history?: boolean
+  monitors?: StatusPageMonitorItem[]
+}
+
+export interface UpdateStatusPagePayload {
+  name?: string
+  slug?: string
+  description?: string | null
+  accent_color?: string
+  logo_url?: string | null
+  is_published?: boolean
+  show_incident_history?: boolean
+  monitors?: StatusPageMonitorItem[]
+}
+
+export interface PublicService {
+  id: number
+  name: string
+  type: string
+  status: 'operational' | 'degraded' | 'down' | 'maintenance' | 'unknown' | string
+  display_order: number
+  last_checked_at?: string | null
+}
+
+export interface PublicStatusPage {
+  name: string
+  slug: string
+  description?: string | null
+  accent_color: string
+  logo_url?: string | null
+  overall_status: 'operational' | 'degraded' | 'down' | 'maintenance' | 'unknown' | string
+  overall_headline: string
+  show_incident_history: boolean
+  updated_at: string
+  services: PublicService[]
+}
+
+export interface PublicIncident {
+  id: number
+  service_name: string
+  status: string
+  started_at: string
+  resolved_at?: string | null
+  duration_seconds?: number | null
+  public_message: string
+}
+
+export interface PublicUptimeDay {
+  date: string
+  has_data: boolean
+  uptime_percent?: number | null
+  status: string
+  total_checks: number
+  successful_checks: number
+}
+
+export interface PublicServiceHistory {
+  service_id: number
+  service_name: string
+  service_type: string
+  uptime_30d_percent?: number | null
+  days: PublicUptimeDay[]
+  note?: string | null
+}
+
+export interface PublicHistoryResponse {
+  services: PublicServiceHistory[]
+  range: string
+}
+
+export async function getStatusPages(): Promise<{ items: StatusPage[]; count: number }> {
+  return apiFetch<{ items: StatusPage[]; count: number }>('/status-pages')
+}
+
+export async function getStatusPage(id: number | string): Promise<StatusPage> {
+  return apiFetch<StatusPage>(`/status-pages/${id}`)
+}
+
+export async function createStatusPage(payload: CreateStatusPagePayload): Promise<StatusPage> {
+  return apiFetch<StatusPage>('/status-pages', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateStatusPage(
+  id: number | string,
+  payload: UpdateStatusPagePayload,
+): Promise<StatusPage> {
+  return apiFetch<StatusPage>(`/status-pages/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteStatusPage(id: number | string): Promise<void> {
+  return apiFetch<void>(`/status-pages/${id}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function publishStatusPage(id: number | string): Promise<StatusPage> {
+  return apiFetch<StatusPage>(`/status-pages/${id}/publish`, {
+    method: 'POST',
+  })
+}
+
+export async function unpublishStatusPage(id: number | string): Promise<StatusPage> {
+  return apiFetch<StatusPage>(`/status-pages/${id}/unpublish`, {
+    method: 'POST',
+  })
+}
+
+export async function getPublicStatusPage(slug: string): Promise<PublicStatusPage> {
+  return apiFetch<PublicStatusPage>(`/public/status/${slug}`)
+}
+
+export async function getPublicStatusHistory(slug: string): Promise<PublicHistoryResponse> {
+  return apiFetch<PublicHistoryResponse>(`/public/status/${slug}/history?range=30d`)
+}
+
+export async function getPublicStatusIncidents(
+  slug: string,
+  limit = 20,
+): Promise<{ items: PublicIncident[]; count: number }> {
+  return apiFetch<{ items: PublicIncident[]; count: number }>(
+    `/public/status/${slug}/incidents?limit=${limit}`,
+  )
+}
+
