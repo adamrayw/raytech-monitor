@@ -502,3 +502,71 @@ export async function getHeartbeatEvents(
   return apiFetch<HeartbeatEventsResponse>(`/monitors/${id}/heartbeat/events?limit=${limit}`)
 }
 
+export interface NotificationPreferences {
+  email_enabled: boolean
+  http_down_enabled: boolean
+  http_recovered_enabled: boolean
+  heartbeat_missed_enabled: boolean
+  heartbeat_recovered_enabled: boolean
+  ssl_expiring_enabled: boolean
+  ssl_expired_enabled: boolean
+  ssl_invalid_enabled: boolean
+  ssl_recovered_enabled: boolean
+  test_mode?: boolean
+  test_recipient?: string | null
+  account_email?: string | null
+}
+
+export type UpdateNotificationPreferencesPayload = Partial<
+  Omit<NotificationPreferences, 'test_mode' | 'test_recipient' | 'account_email'>
+>
+
+export interface TestEmailResponse {
+  status: string
+  delivery_id: number
+  recipient: string
+  test_mode: boolean
+  message: string
+}
+
+export interface EmailDeliveryItem {
+  id: number
+  event_type: string
+  subject: string
+  recipient_email: string
+  status: 'pending' | 'processing' | 'sent' | 'retry' | 'failed' | 'skipped' | string
+  attempt_count: number
+  provider_message_id?: string | null
+  last_error_message?: string | null
+  created_at: string
+  sent_at?: string | null
+}
+
+export interface EmailHistoryResponse {
+  items: EmailDeliveryItem[]
+  count: number
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPreferences> {
+  return apiFetch<NotificationPreferences>('/settings/notifications')
+}
+
+export async function updateNotificationPreferences(
+  payload: UpdateNotificationPreferencesPayload,
+): Promise<NotificationPreferences> {
+  return apiFetch<NotificationPreferences>('/settings/notifications', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function sendTestEmail(): Promise<TestEmailResponse> {
+  return apiFetch<TestEmailResponse>('/settings/notifications/test-email', {
+    method: 'POST',
+  })
+}
+
+export async function getEmailHistory(limit = 20): Promise<EmailHistoryResponse> {
+  return apiFetch<EmailHistoryResponse>(`/settings/notifications/email-history?limit=${limit}`)
+}
+

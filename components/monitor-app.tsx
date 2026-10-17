@@ -21,6 +21,7 @@ import {
   Server,
   ShieldAlert,
   ShieldCheck,
+  Sliders,
   Trash2,
   X,
   Zap,
@@ -71,6 +72,7 @@ import {
   formatTimeWithSeconds,
   formatUptime,
 } from '@/lib/format'
+import SettingsView from '@/components/settings-view'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -259,9 +261,11 @@ export default function MonitorApp({
       ? 'monitors'
       : pathname === '/incidents'
         ? 'incidents'
-        : pathname.startsWith('/monitors/')
-          ? 'detail'
-          : 'overview'
+        : pathname === '/settings'
+          ? 'settings'
+          : pathname.startsWith('/monitors/')
+            ? 'detail'
+            : 'overview'
 
   const title =
     page === 'overview'
@@ -270,7 +274,9 @@ export default function MonitorApp({
         ? 'Monitors'
         : page === 'incidents'
           ? 'Incidents'
-          : 'Monitor detail'
+          : page === 'settings'
+            ? 'Settings'
+            : 'Monitor detail'
 
   return (
     <div className="app-shell">
@@ -325,6 +331,17 @@ export default function MonitorApp({
           >
             <CircleAlert size={16} />
             Incidents
+          </button>
+          <button
+            type="button"
+            className={page === 'settings' ? 'active' : ''}
+            onClick={() => {
+              router.push('/settings')
+              setMobileNav(false)
+            }}
+          >
+            <Sliders size={16} />
+            Settings
           </button>
         </nav>
 
@@ -392,6 +409,10 @@ export default function MonitorApp({
                       items.map((n) => ({ ...n, is_read: true })),
                     )
                     setUnread(0)
+                  }}
+                  onOpenSettings={() => {
+                    setNotificationsOpen(false)
+                    router.push('/settings')
                   }}
                 />
               )}
@@ -490,6 +511,9 @@ export default function MonitorApp({
             <Monitors router={router} onShowToast={showToast} />
           )}
           {page === 'incidents' && <Incidents />}
+          {page === 'settings' && (
+            <SettingsView user={user} onShowToast={showToast} />
+          )}
           {page === 'detail' && (
             <Detail
               id={pathname.split('/')[2]}
@@ -507,10 +531,12 @@ function NotificationPanel({
   notices,
   onRead,
   onReadAll,
+  onOpenSettings,
 }: {
   notices: NotificationItem[]
   onRead: (n: NotificationItem) => void
   onReadAll: () => void
+  onOpenSettings?: () => void
 }) {
   return (
     <div className="notification-panel">
@@ -538,6 +564,34 @@ function NotificationPanel({
         ))
       ) : (
         <p className="panel-empty">No notifications</p>
+      )}
+      {onOpenSettings && (
+        <div
+          style={{
+            borderTop: '1px solid var(--border)',
+            padding: '10px 14px',
+            background: 'rgba(0, 0, 0, 0.15)',
+          }}
+        >
+          <button
+            type="button"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              background: 'transparent',
+              border: 0,
+              color: 'var(--cyan)',
+              fontSize: 11,
+              cursor: 'pointer',
+              padding: 0,
+            }}
+            onClick={onOpenSettings}
+          >
+            <Sliders size={12} />
+            Email notification settings &rarr;
+          </button>
+        </div>
       )}
     </div>
   )
