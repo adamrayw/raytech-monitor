@@ -1,29 +1,281 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || 'https://api.monitor.raytech.cloud'
+export type MonitorStatus =
+  | 'unknown'
+  | 'operational'
+  | 'degraded'
+  | 'down'
+  | 'paused'
+
+export interface User {
+  id?: string
+  name?: string
+  email?: string
+  picture?: string
+}
+
+export interface Monitor {
+  id: string
+  type: string
+  name: string
+  url: string
+  interval_seconds: number
+  timeout_seconds: number
+  expected_status_min: number
+  expected_status_max: number
+  degraded_threshold_ms: number
+  status: MonitorStatus
+  is_active: boolean
+  consecutive_failures: number
+  consecutive_successes: number
+  last_response_ms: number | null
+  last_http_status: number | null
+  last_checked_at: string | null
+  last_success_at: string | null
+  last_failure_at: string | null
+  next_check_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface Incident {
+  id: string
+  monitor_id: string
+  monitor_name: string
+  monitor_url: string
+  status: 'open' | 'resolved' | string
+  cause: string
+  start_http_status: number | null
+  last_http_status: number | null
+  started_at: string
+  resolved_at: string | null
+  duration_seconds: number | null
+  created_at: string
+  updated_at: string
+}
+
+export interface NotificationItem {
+  id: string
+  monitor_id?: string | null
+  event_type: string
+  title: string
+  message: string
+  is_read: boolean
+  created_at: string
+}
+
+export interface CreateMonitorPayload {
+  name: string
+  url: string
+  interval_seconds: number
+  timeout_seconds: number
+  expected_status_min: number
+  expected_status_max: number
+  degraded_threshold_ms: number
+}
+
+export interface UpdateMonitorPayload {
+  name?: string
+  url?: string
+  interval_seconds?: number
+  timeout_seconds?: number
+  expected_status_min?: number
+  expected_status_max?: number
+  degraded_threshold_ms?: number
+  is_active?: boolean
+}
+
+export interface MonitorListResponse {
+  items: Monitor[]
+  count: number
+}
+
+export interface IncidentListResponse {
+  items: Incident[]
+  count?: number
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[]
+  unread_count: number
+}
+
+const rawBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL
+
+if (!rawBaseUrl && process.env.NODE_ENV === 'development') {
+  console.warn(
+    'Warning: NEXT_PUBLIC_API_BASE_URL is not set. Defaulting to https://api.monitor.raytech.cloud',
+  )
+}
+
+export const API_BASE_URL = (
+  rawBaseUrl || 'https://api.monitor.raytech.cloud'
+).replace(/\/+$/, '')
+
+export const apiBaseUrl = API_BASE_URL
 
 export class ApiError extends Error {
   status: number
-  constructor(message: string, status = 0) {
+  data?: unknown
+
+  constructor(message: string, status = 0, data?: unknown) {
     super(message)
+    this.name = 'ApiError'
     this.status = status
+    this.data = data
   }
 }
 
-export async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  })
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
+
+  let response: Response
+  try {
+    response = await fetch(url, {
+      ...options,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+    })
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Network connection failed'
+    throw new ApiError(message, 0)
+  }
+
   if (!response.ok) {
     let message = `Request failed (${response.status})`
+    let data: unknown
     try {
-      const body = await response.json()
-      message = body.detail || body.message || message
-    } catch {}
-    throw new ApiError(message, response.status)
+      data = await response.json()
+      if (typeof data === 'object' && data !== null) {
+        const body = data as { detail?: string | { msg?: string }[]; message?: string }
+        if (typeof body.detail === 'string') {
+          message = body.detail
+        } else if (Array.isArray(body.detail) && body.detail[0]?.msg) {
+          message = body.detail[0].msg
+        } else if (typeof body.message === 'string') {
+          message = body.message
+        }
+      }
+    } catch {
+      // Body is not json
+    }
+    throw new ApiError(message, response.status, data)
   }
-  if (response.status === 204) return undefined as T
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
   return response.json()
 }
 
-export const apiBaseUrl = API_BASE_URL
+// ----------------------------------------------------
+// Core API Wrappers
+// ----------------------------------------------------
+
+export async function getMe(): Promise<User> {
+  const data = await apiFetch<{ user?: User } | User>('/auth/me')
+  if ('user' in data && data.user) {
+    return data.user
+  }
+  return data as User
+}
+
+export async function logout(): Promise<void> {
+  await apiFetch<void>('/auth/logout', { method: 'POST' }).catch(() => undefined)
+}
+
+export async function getMonitors(): Promise<MonitorListResponse> {
+  const res = await apiFetch<MonitorListResponse | Monitor[]>('/monitors')
+  if (Array.isArray(res)) {
+    return { items: res, count: res.length }
+  }
+  return {
+    items: res.items || [],
+    count: typeof res.count === 'number' ? res.count : (res.items || []).length,
+  }
+}
+
+export async function getMonitor(id: string): Promise<Monitor> {
+  return apiFetch<Monitor>(`/monitors/${id}`)
+}
+
+export async function createMonitor(
+  payload: CreateMonitorPayload,
+): Promise<Monitor> {
+  return apiFetch<Monitor>('/monitors', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function updateMonitor(
+  id: string,
+  payload: UpdateMonitorPayload,
+): Promise<Monitor> {
+  return apiFetch<Monitor>(`/monitors/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export async function deleteMonitor(id: string): Promise<void> {
+  return apiFetch<void>(`/monitors/${id}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function getIncidents(limit = 50): Promise<IncidentListResponse> {
+  const res = await apiFetch<IncidentListResponse | Incident[]>(
+    `/incidents?limit=${limit}`,
+  )
+  if (Array.isArray(res)) {
+    return { items: res, count: res.length }
+  }
+  return {
+    items: res.items || [],
+    count: typeof res.count === 'number' ? res.count : (res.items || []).length,
+  }
+}
+
+export async function getIncident(id: string): Promise<Incident> {
+  return apiFetch<Incident>(`/incidents/${id}`)
+}
+
+export async function getNotifications(
+  limit = 30,
+): Promise<NotificationListResponse> {
+  const res = await apiFetch<NotificationListResponse | NotificationItem[]>(
+    `/notifications?limit=${limit}`,
+  )
+  if (Array.isArray(res)) {
+    return {
+      items: res,
+      unread_count: res.filter((n) => !n.is_read).length,
+    }
+  }
+  return {
+    items: res.items || [],
+    unread_count:
+      typeof res.unread_count === 'number'
+        ? res.unread_count
+        : (res.items || []).filter((n) => !n.is_read).length,
+  }
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  return apiFetch<void>(`/notifications/${id}/read`, {
+    method: 'POST',
+  })
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  return apiFetch<void>('/notifications/read-all', {
+    method: 'POST',
+  })
+}
