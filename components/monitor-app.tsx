@@ -9,6 +9,7 @@ import {
   ChevronRight,
   CircleAlert,
   Clock3,
+  Copy,
   ExternalLink,
   LogOut,
   Lock,
@@ -28,6 +29,7 @@ import {
   createMonitor,
   deleteMonitor,
   getApiBaseUrl,
+  getHeartbeatEvents,
   getIncidents,
   getMonitor,
   getMonitorChecks,
@@ -37,8 +39,10 @@ import {
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  regenerateHeartbeatToken,
   updateMonitor,
   type CreateMonitorPayload,
+  type HeartbeatEvent,
   type Incident,
   type MetricRange,
   type Monitor,
@@ -46,6 +50,7 @@ import {
   type MonitorMetrics,
   type MonitorMetricPoint,
   type MonitorStatus,
+  type MonitorType,
   type NotificationItem,
   type SSLDetails,
   type SSLStatus,
@@ -55,12 +60,14 @@ import {
 import {
   formatAbsoluteTime,
   formatDuration,
+  formatHeartbeatInterval,
   formatHostname,
   formatNextCheck,
   formatRelativeTime,
   formatResponseTime,
   formatSSLDaysRemaining,
   formatSSLExpiry,
+  formatTimeUntil,
   formatTimeWithSeconds,
   formatUptime,
 } from '@/lib/format'
@@ -71,6 +78,9 @@ const statusMeta: Record<MonitorStatus, { label: string; className: string }> = 
   down: { label: 'Down', className: 'status-down' },
   paused: { label: 'Paused', className: 'status-paused' },
   unknown: { label: 'Waiting', className: 'status-unknown' },
+  healthy: { label: 'Healthy', className: 'status-operational' },
+  missed: { label: 'Missed', className: 'status-down' },
+  pending: { label: 'Pending', className: 'status-unknown' },
 }
 
 const sslStatusMeta: Record<SSLStatus, { label: string; className: string }> = {
@@ -418,7 +428,8 @@ export default function MonitorApp({
             </div>
             <div>
               <span className="eyebrow">
-                {noticeToast.event_type === 'incident_resolved'
+                {noticeToast.event_type === 'incident_resolved' ||
+                noticeToast.event_type === 'heartbeat_recovered'
                   ? 'RECOVERED'
                   : 'SERVICE ALERT'}
               </span>
@@ -570,6 +581,7 @@ function useMonitors() {
   const hasUnknown = data.some(
     (m) =>
       m.status === 'unknown' ||
+      m.status === 'pending' ||
       (m.ssl_monitoring_enabled && m.ssl_status === 'unknown'),
   )
 
@@ -602,6 +614,7 @@ function useMonitors() {
       const currentHasUnknown = dataRef.current.some(
         (m) =>
           m.status === 'unknown' ||
+          m.status === 'pending' ||
           (m.ssl_monitoring_enabled && m.ssl_status === 'unknown'),
       )
       let interval = 30000 // Normal list polling: 30s
@@ -693,9 +706,9 @@ function Summary({ monitors }: { monitors: Monitor[] }) {
   const counts = useMemo(
     () => ({
       total: monitors.length,
-      operational: monitors.filter((m) => m.status === 'operational').length,
+      operational: monitors.filter((m) => m.status === 'operational' || m.status === 'healthy').length,
       degraded: monitors.filter((m) => m.status === 'degraded').length,
-      down: monitors.filter((m) => m.status === 'down').length,
+      down: monitors.filter((m) => m.status === 'down' || m.status === 'missed').length,
     }),
     [monitors],
   )
@@ -775,31 +788,44 @@ function MonitorRow({
     }
   }
 
+  const isHeartbeat = monitor.type === 'heartbeat'
+
   return (
     <button type="button" className="monitor-row" onClick={onClick}>
       <div className="monitor-name">
         <StatusBadge status={monitor.status} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <strong>{monitor.name}</strong>
+          <span className={`type-badge ${isHeartbeat ? 'heartbeat' : 'http'}`}>
+            {isHeartbeat ? 'HEARTBEAT' : 'HTTP'}
+          </span>
           {sslBadge}
         </div>
-        <span>{formatHostname(monitor.url)}</span>
+        <span>
+          {isHeartbeat
+            ? `Every ${formatHeartbeatInterval(monitor.expected_interval_seconds)} · Grace ${formatHeartbeatInterval(monitor.grace_period_seconds)}`
+            : formatHostname(monitor.url || '')}
+        </span>
       </div>
       <span className="mono status-text-transition">
-        {monitor.last_http_status ?? '—'}
+        {isHeartbeat ? '—' : (monitor.last_http_status ?? '—')}
       </span>
       <span className="mono status-text-transition">
-        {formatResponseTime(monitor.last_response_ms)}
+        {isHeartbeat ? '—' : formatResponseTime(monitor.last_response_ms)}
       </span>
       <span
         className={`muted status-text-transition ${
-          isUnknown ? 'status-text-waiting' : ''
+          isUnknown || monitor.status === 'pending' ? 'status-text-waiting' : ''
         }`}
-        title={nextCheck.tooltip}
+        title={isHeartbeat ? (monitor.deadline_at ? `Deadline: ${formatAbsoluteTime(monitor.deadline_at)}` : '') : nextCheck.tooltip}
       >
-        {isUnknown
-          ? 'Waiting for first check'
-          : formatRelativeTime(monitor.last_checked_at)}
+        {isHeartbeat
+          ? monitor.status === 'pending'
+            ? 'Waiting for first heartbeat'
+            : formatRelativeTime(monitor.last_heartbeat_at)
+          : isUnknown
+            ? 'Waiting for first check'
+            : formatRelativeTime(monitor.last_checked_at)}
       </span>
       <ChevronRight size={16} className="row-chevron" />
     </button>
@@ -816,11 +842,11 @@ function Overview({
   const { data, loading, error, load, addOptimisticMonitor } = useMonitors()
   const [modal, setModal] = useState(false)
 
-  const state = data.some((m) => m.status === 'down')
+  const state = data.some((m) => m.status === 'down' || m.status === 'missed')
     ? 'Service disruption detected'
     : data.some((m) => m.status === 'degraded')
       ? 'Some services are degraded'
-      : data.some((m) => m.status === 'unknown') && data.every((m) => m.status === 'unknown')
+      : data.some((m) => m.status === 'unknown' || m.status === 'pending') && data.every((m) => m.status === 'unknown' || m.status === 'pending')
         ? 'Waiting for initial checks'
         : 'All systems operational'
 
@@ -828,16 +854,19 @@ function Overview({
     payload: CreateMonitorPayload | UpdateMonitorPayload,
   ) => {
     const created = await createMonitor(payload as CreateMonitorPayload)
-    setModal(false)
+    if (!created.heartbeat_token) {
+      setModal(false)
+    }
     addOptimisticMonitor({
       ...created,
-      status: created.status || 'unknown',
+      status: created.status || (created.type === 'heartbeat' ? 'pending' : 'unknown'),
       last_http_status: created.last_http_status ?? null,
       last_response_ms: created.last_response_ms ?? null,
       last_checked_at: created.last_checked_at ?? null,
       next_check_at: created.next_check_at ?? null,
     })
     onShowToast('Monitor created')
+    return created
   }
 
   return (
@@ -958,20 +987,26 @@ function Monitors({
       const updated = await updateMonitor(editing.id, payload)
       updateOptimisticMonitor(editing.id, updated)
       onShowToast('Monitor updated')
+      setModal(false)
+      setEditing(null)
+      return updated
     } else {
       const created = await createMonitor(payload as CreateMonitorPayload)
       addOptimisticMonitor({
         ...created,
-        status: created.status || 'unknown',
+        status: created.status || (created.type === 'heartbeat' ? 'pending' : 'unknown'),
         last_http_status: created.last_http_status ?? null,
         last_response_ms: created.last_response_ms ?? null,
         last_checked_at: created.last_checked_at ?? null,
         next_check_at: created.next_check_at ?? null,
       })
       onShowToast('Monitor created')
+      if (!created.heartbeat_token) {
+        setModal(false)
+        setEditing(null)
+      }
+      return created
     }
-    setModal(false)
-    setEditing(null)
   }
 
   return (
@@ -1050,6 +1085,121 @@ function Monitors({
   )
 }
 
+function HeartbeatSecretDisplayModal({
+  token,
+  title = 'Heartbeat Integration Endpoint',
+  subtitle = 'Send an HTTP POST to this endpoint when your script or backup job finishes successfully.',
+  onClose,
+  onDone,
+}: {
+  token: string
+  title?: string
+  subtitle?: string
+  onClose: () => void
+  onDone?: () => void
+}) {
+  const [copied, setCopied] = useState(false)
+  const [copiedCurl, setCopiedCurl] = useState(false)
+
+  const endpointUrl = `${getApiBaseUrl()}/heartbeat/${token}`
+  const curlCommand = `curl -fsS -X POST "${endpointUrl}"`
+  const shellScript = `#!/bin/sh\nif /path/to/backup.sh; then\n  curl -fsS -X POST "${endpointUrl}"\nfi`
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal" style={{ maxWidth: 540 }}>
+        <div className="modal-head">
+          <div>
+            <span className="eyebrow" style={{ color: 'var(--cyan)' }}>BEARER CREDENTIAL</span>
+            <h3>{title}</h3>
+          </div>
+        </div>
+
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '12px 0 16px' }}>
+          {subtitle}
+        </p>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            Heartbeat URL
+          </span>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              readOnly
+              value={endpointUrl}
+              style={{ fontFamily: 'monospace', fontSize: 11, background: '#090d16', flex: 1 }}
+            />
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ whiteSpace: 'nowrap' }}
+              onClick={() => {
+                navigator.clipboard.writeText(endpointUrl)
+                setCopied(true)
+                setTimeout(() => setCopied(false), 2500)
+              }}
+            >
+              {copied ? <Check size={14} style={{ color: 'var(--green)' }} /> : <Copy size={14} />}
+              {copied ? 'Copied' : 'Copy URL'}
+            </button>
+          </div>
+        </div>
+
+        <div style={{ marginTop: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              cURL Example
+            </span>
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ fontSize: 11, padding: '2px 8px', height: 'auto' }}
+              onClick={() => {
+                navigator.clipboard.writeText(curlCommand)
+                setCopiedCurl(true)
+                setTimeout(() => setCopiedCurl(false), 2500)
+              }}
+            >
+              {copiedCurl ? 'Copied' : 'Copy cURL'}
+            </button>
+          </div>
+          <pre className="secret-box" style={{ margin: 0, fontSize: 11, lineHeight: 1.5 }}>
+            {curlCommand}
+          </pre>
+        </div>
+
+        <div style={{ marginTop: 14 }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: 4 }}>
+            Shell Script Example
+          </span>
+          <pre className="secret-box" style={{ margin: 0, fontSize: 11, lineHeight: 1.5 }}>
+            {shellScript}
+          </pre>
+        </div>
+
+        <div className="secret-box-warning">
+          <CircleAlert size={14} />
+          <span>This secret token is displayed only once. Store it in your scheduled jobs now.</span>
+        </div>
+
+        <div className="modal-foot" style={{ marginTop: 20 }}>
+          <button
+            type="button"
+            className="primary-button"
+            style={{ width: '100%' }}
+            onClick={() => {
+              onClose()
+              if (onDone) onDone()
+            }}
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function MonitorForm({
   monitor,
   onClose,
@@ -1059,7 +1209,9 @@ function MonitorForm({
   onClose: () => void
   onSave: (payload: CreateMonitorPayload | UpdateMonitorPayload) => Promise<unknown>
 }) {
+  const [monitorType, setMonitorType] = useState<MonitorType>(monitor?.type || 'http')
   const [name, setName] = useState(monitor?.name || '')
+  const [description, setDescription] = useState(monitor?.description || '')
   const [url, setUrl] = useState(monitor?.url || '')
   const [interval, setIntervalValue] = useState(monitor?.interval_seconds || 300)
   const [timeout, setTimeoutValue] = useState(monitor?.timeout_seconds || 10)
@@ -1068,23 +1220,74 @@ function MonitorForm({
   const [threshold, setThreshold] = useState(monitor?.degraded_threshold_ms || 1500)
   const [sslEnabled, setSslEnabled] = useState(monitor?.ssl_monitoring_enabled ?? false)
   const [sslWarningDays, setSslWarningDays] = useState(monitor?.ssl_warning_days ?? 14)
+
+  // Heartbeat-specific state
+  const [hbInterval, setHbInterval] = useState(monitor?.expected_interval_seconds || 3600)
+  const [hbGrace, setHbGrace] = useState(monitor?.grace_period_seconds || 600)
+  const [createdTokenInfo, setCreatedTokenInfo] = useState<{ id: string | number; token: string } | null>(null)
+
   const [advanced, setAdvanced] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const isHttps = /^https:\/\//i.test(url.trim())
 
+  const hbIntervalOptions: [number, string][] = [
+    [60, '1 minute'],
+    [300, '5 minutes'],
+    [900, '15 minutes'],
+    [1800, '30 minutes'],
+    [3600, '1 hour'],
+    [21600, '6 hours'],
+    [43200, '12 hours'],
+    [86400, '24 hours'],
+  ]
+
+  const hbGraceOptions: [number, string][] = [
+    [60, '1 minute'],
+    [300, '5 minutes'],
+    [600, '10 minutes'],
+    [900, '15 minutes'],
+    [1800, '30 minutes'],
+    [3600, '1 hour'],
+  ]
+
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
     if (submitting) return
 
     const trimmedName = name.trim()
-    const trimmedUrl = url.trim()
 
     if (!trimmedName) {
       setError('Monitor name is required.')
       return
     }
+
+    if (monitorType === 'heartbeat') {
+      setSubmitting(true)
+      setError('')
+      try {
+        const result: any = await onSave({
+          type: 'heartbeat',
+          name: trimmedName,
+          expected_interval_seconds: hbInterval,
+          grace_period_seconds: hbGrace,
+          description: description.trim() || undefined,
+        })
+        if (result && result.heartbeat_token) {
+          setCreatedTokenInfo({ id: result.id, token: result.heartbeat_token })
+        } else {
+          onClose()
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Unable to save heartbeat monitor.')
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    const trimmedUrl = url.trim()
     if (!trimmedUrl || !/^https?:\/\//i.test(trimmedUrl)) {
       setError('Please enter a valid URL starting with http:// or https://')
       return
@@ -1110,6 +1313,7 @@ function MonitorForm({
     setError('')
     try {
       await onSave({
+        type: 'http',
         name: trimmedName,
         url: trimmedUrl,
         interval_seconds: interval,
@@ -1130,6 +1334,23 @@ function MonitorForm({
     } finally {
       setSubmitting(false)
     }
+  }
+
+  // One-time secret display screen after heartbeat monitor creation
+  if (createdTokenInfo) {
+    return (
+      <HeartbeatSecretDisplayModal
+        token={createdTokenInfo.token}
+        title="Heartbeat Monitor Created"
+        subtitle="Send an HTTP POST to this endpoint when your script or backup job finishes successfully."
+        onClose={onClose}
+        onDone={() => {
+          if (typeof window !== 'undefined') {
+            window.location.href = `/monitors/${createdTokenInfo.id}`
+          }
+        }}
+      />
+    )
   }
 
   return (
@@ -1157,136 +1378,201 @@ function MonitorForm({
 
         {error && <ErrorBanner message={error} />}
 
+        {!monitor && (
+          <div className="monitor-type-tabs">
+            <button
+              type="button"
+              className={`monitor-type-tab ${monitorType === 'http' ? 'active' : ''}`}
+              onClick={() => setMonitorType('http')}
+            >
+              HTTP / HTTPS
+            </button>
+            <button
+              type="button"
+              className={`monitor-type-tab ${monitorType === 'heartbeat' ? 'active' : ''}`}
+              onClick={() => setMonitorType('heartbeat')}
+            >
+              Heartbeat
+            </button>
+          </div>
+        )}
+
         <label>
           Monitor name
           <input
             value={name}
             disabled={submitting}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Raytech Monitor API"
+            placeholder={monitorType === 'heartbeat' ? 'Production Database Backup' : 'Raytech Monitor API'}
           />
         </label>
 
-        <label>
-          URL
-          <input
-            value={url}
-            disabled={submitting}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://api.monitor.raytech.cloud/health"
-          />
-        </label>
-
-        <label>
-          Check interval
-          <select
-            value={interval}
-            disabled={submitting}
-            onChange={(e) => setIntervalValue(Number(e.target.value))}
-          >
-            {intervalOptions.map(([value, label]) => (
-              <option value={value} key={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {/* SSL Certificate Monitoring */}
-        <div className="ssl-form-section">
-          <div className="ssl-toggle-row">
-            <div className="ssl-toggle-label">
-              <strong>Monitor SSL certificate</strong>
-              <small>Track certificate validity and get notified before expiry.</small>
-              {!isHttps && (
-                <span style={{ color: 'var(--amber)', fontSize: 11, marginTop: 4 }}>
-                  SSL monitoring requires an HTTPS URL.
-                </span>
-              )}
-            </div>
-            <label className="ssl-switch" title={!isHttps ? 'Requires HTTPS URL' : undefined}>
-              <input
-                type="checkbox"
-                disabled={submitting || !isHttps}
-                checked={isHttps && sslEnabled}
-                onChange={(e) => setSslEnabled(e.target.checked)}
-              />
-              <span className="ssl-slider" />
-            </label>
-          </div>
-
-          {isHttps && sslEnabled && (
-            <label style={{ marginTop: 14 }}>
-              Expiry warning threshold
+        {monitorType === 'heartbeat' ? (
+          <>
+            <label>
+              Expected interval
               <select
-                value={sslWarningDays}
+                value={hbInterval}
                 disabled={submitting}
-                onChange={(e) => setSslWarningDays(Number(e.target.value))}
+                onChange={(e) => setHbInterval(Number(e.target.value))}
               >
-                <option value={30}>30 days</option>
-                <option value={14}>14 days</option>
-                <option value={7}>7 days</option>
-                <option value={3}>3 days</option>
+                {hbIntervalOptions.map(([val, label]) => (
+                  <option value={val} key={val}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
-          )}
-        </div>
 
-        <button
-          type="button"
-          className="advanced-toggle"
-          onClick={() => setAdvanced(!advanced)}
-        >
-          {advanced ? 'Hide' : 'Show'} advanced settings{' '}
-          <ChevronRight size={15} className={advanced ? 'rotate' : ''} />
-        </button>
+            <label>
+              Grace period
+              <select
+                value={hbGrace}
+                disabled={submitting}
+                onChange={(e) => setHbGrace(Number(e.target.value))}
+              >
+                {hbGraceOptions.map(([val, label]) => (
+                  <option value={val} key={val}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-        {advanced && (
-          <div className="advanced-grid">
             <label>
-              Timeout (sec)
+              Description (optional)
               <input
-                type="number"
-                min="1"
-                max="30"
+                value={description}
                 disabled={submitting}
-                value={timeout}
-                onChange={(e) => setTimeoutValue(Number(e.target.value))}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Production PostgreSQL backup task"
               />
             </label>
+          </>
+        ) : (
+          <>
             <label>
-              Expected HTTP min
+              URL
               <input
-                type="number"
-                min="100"
-                max="599"
+                value={url}
                 disabled={submitting}
-                value={min}
-                onChange={(e) => setMin(Number(e.target.value))}
+                onChange={(e) => setUrl(e.target.value)}
+                placeholder="https://api.monitor.raytech.cloud/health"
               />
             </label>
+
             <label>
-              Expected HTTP max
-              <input
-                type="number"
-                min="100"
-                max="599"
+              Check interval
+              <select
+                value={interval}
                 disabled={submitting}
-                value={max}
-                onChange={(e) => setMax(Number(e.target.value))}
-              />
+                onChange={(e) => setIntervalValue(Number(e.target.value))}
+              >
+                {intervalOptions.map(([value, label]) => (
+                  <option value={value} key={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </label>
-            <label>
-              Degraded after (ms)
-              <input
-                type="number"
-                min="1"
-                disabled={submitting}
-                value={threshold}
-                onChange={(e) => setThreshold(Number(e.target.value))}
-              />
-            </label>
-          </div>
+
+            {/* SSL Certificate Monitoring */}
+            <div className="ssl-form-section">
+              <div className="ssl-toggle-row">
+                <div className="ssl-toggle-label">
+                  <strong>Monitor SSL certificate</strong>
+                  <small>Track certificate validity and get notified before expiry.</small>
+                  {!isHttps && (
+                    <span style={{ color: 'var(--amber)', fontSize: 11, marginTop: 4 }}>
+                      SSL monitoring requires an HTTPS URL.
+                    </span>
+                  )}
+                </div>
+                <label className="ssl-switch" title={!isHttps ? 'Requires HTTPS URL' : undefined}>
+                  <input
+                    type="checkbox"
+                    disabled={submitting || !isHttps}
+                    checked={isHttps && sslEnabled}
+                    onChange={(e) => setSslEnabled(e.target.checked)}
+                  />
+                  <span className="ssl-slider" />
+                </label>
+              </div>
+
+              {isHttps && sslEnabled && (
+                <label style={{ marginTop: 14 }}>
+                  Expiry warning threshold
+                  <select
+                    value={sslWarningDays}
+                    disabled={submitting}
+                    onChange={(e) => setSslWarningDays(Number(e.target.value))}
+                  >
+                    <option value={30}>30 days</option>
+                    <option value={14}>14 days</option>
+                    <option value={7}>7 days</option>
+                    <option value={3}>3 days</option>
+                  </select>
+                </label>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className="advanced-toggle"
+              onClick={() => setAdvanced(!advanced)}
+            >
+              {advanced ? 'Hide' : 'Show'} advanced settings{' '}
+              <ChevronRight size={15} className={advanced ? 'rotate' : ''} />
+            </button>
+
+            {advanced && (
+              <div className="advanced-grid">
+                <label>
+                  Timeout (sec)
+                  <input
+                    type="number"
+                    min="1"
+                    max="30"
+                    disabled={submitting}
+                    value={timeout}
+                    onChange={(e) => setTimeoutValue(Number(e.target.value))}
+                  />
+                </label>
+                <label>
+                  Expected HTTP min
+                  <input
+                    type="number"
+                    min="100"
+                    max="599"
+                    disabled={submitting}
+                    value={min}
+                    onChange={(e) => setMin(Number(e.target.value))}
+                  />
+                </label>
+                <label>
+                  Expected HTTP max
+                  <input
+                    type="number"
+                    min="100"
+                    max="599"
+                    disabled={submitting}
+                    value={max}
+                    onChange={(e) => setMax(Number(e.target.value))}
+                  />
+                </label>
+                <label>
+                  Degraded after (ms)
+                  <input
+                    type="number"
+                    min="1"
+                    disabled={submitting}
+                    value={threshold}
+                    onChange={(e) => setThreshold(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+            )}
+          </>
         )}
 
         <div className="modal-foot">
@@ -1579,6 +1865,15 @@ function ResponseTimeChart({
   )
 }
 
+const hbEventMeta: Record<string, { label: string; result: string; className: string }> = {
+  ping: { label: 'Heartbeat received', result: 'Success', className: 'success' },
+  recovery: { label: 'Incident resolved', result: 'Recovered', className: 'success' },
+  missed: { label: 'Expected heartbeat missed', result: 'Missed', className: 'failed' },
+  paused: { label: 'Monitoring paused', result: 'Paused', className: 'muted' },
+  resumed: { label: 'Monitoring resumed', result: 'Resumed', className: 'cyan' },
+  token_regenerated: { label: 'Token rotated', result: 'Rotated', className: 'muted' },
+}
+
 function Detail({
   id,
   router,
@@ -1594,23 +1889,30 @@ function Detail({
   const [deleting, setDeleting] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
 
-  // v0.1 Performance Metrics
+  // v0.1 Performance Metrics (HTTP monitors only)
   const [range, setRange] = useState<MetricRange>('24h')
   const [metrics, setMetrics] = useState<MonitorMetrics | null>(null)
   const [metricsLoading, setMetricsLoading] = useState(true)
   const [metricsError, setMetricsError] = useState('')
 
-  // v0.1 Recent Checks
+  // v0.1 Recent Checks (HTTP monitors only)
   const [checks, setChecks] = useState<MonitorCheck[]>([])
   const [checksLoading, setChecksLoading] = useState(true)
   const [checksError, setChecksError] = useState('')
 
-  // v0.1 Incidents for this monitor
+  // Heartbeat monitoring state
+  const [hbEvents, setHbEvents] = useState<HeartbeatEvent[]>([])
+  const [hbEventsLoading, setHbEventsLoading] = useState(false)
+  const [hbEventsError, setHbEventsError] = useState('')
+  const [rotatedToken, setRotatedToken] = useState<string | null>(null)
+  const [rotatingToken, setRotatingToken] = useState(false)
+
+  // Incidents for this monitor
   const [incidents, setIncidents] = useState<Incident[]>([])
   const [incidentsLoading, setIncidentsLoading] = useState(true)
   const [incidentsError, setIncidentsError] = useState('')
 
-  // SSL Certificate details
+  // SSL Certificate details (HTTP monitors only)
   const [sslDetails, setSslDetails] = useState<SSLDetails | null>(null)
   const [showSslDetails, setShowSslDetails] = useState(false)
   const [sslLoading, setSslLoading] = useState(false)
@@ -1661,6 +1963,20 @@ function Detail({
     }
   }, [id])
 
+  // Load heartbeat events
+  const loadHeartbeatEvents = useCallback(async () => {
+    setHbEventsLoading(true)
+    setHbEventsError('')
+    try {
+      const res = await getHeartbeatEvents(id, 30)
+      if (isMountedRef.current) setHbEvents(res.items || [])
+    } catch {
+      if (isMountedRef.current) setHbEventsError('Unable to load heartbeat history.')
+    } finally {
+      if (isMountedRef.current) setHbEventsLoading(false)
+    }
+  }, [id])
+
   // Load incidents for this monitor
   const loadIncidents = useCallback(async () => {
     setIncidentsLoading(true)
@@ -1708,12 +2024,15 @@ function Detail({
         setMonitor(data)
 
         // Status transition detected!
-        // 1. Unknown -> operational/degraded/down (first check completed)
-        // 2. Active status change (e.g. operational <-> down)
         if (prev !== null && prev !== data.status) {
-          loadMetrics(range)
-          loadChecks()
-          loadIncidents()
+          if (data.type === 'heartbeat') {
+            loadHeartbeatEvents()
+            loadIncidents()
+          } else {
+            loadMetrics(range)
+            loadChecks()
+            loadIncidents()
+          }
         }
 
         // SSL transition or initial successful load
@@ -1730,18 +2049,19 @@ function Detail({
         }
       }
     },
-    [id, loadMetrics, loadChecks, loadIncidents, loadSSLDetails, range, sslDetails],
+    [id, loadMetrics, loadChecks, loadHeartbeatEvents, loadIncidents, loadSSLDetails, range, sslDetails],
   )
 
-  // Polling loop: adaptive status (2s for unknown, 15s for normal), 60s for metrics/checks
+  // Polling loop: adaptive status (2s for unknown / pending, 15s for normal)
   useEffect(() => {
-    isMountedRef.current = true
-
-    // Initial mount load
     loadMonitor(false)
-    loadMetrics(range)
-    loadChecks()
     loadIncidents()
+    if (monitor?.type === 'heartbeat') {
+      loadHeartbeatEvents()
+    } else {
+      loadMetrics(range)
+      loadChecks()
+    }
 
     const scheduleNextStatus = () => {
       if (pollTimerRef.current !== null) {
@@ -1754,10 +2074,11 @@ function Detail({
         return
       }
 
+      const isPending = monitorStatusRef.current === 'pending'
       const isSslChecking = Boolean(
         monitorSslEnabledRef.current && monitorSslStatusRef.current === 'unknown',
       )
-      const isUnknown = monitorStatusRef.current === 'unknown' || isSslChecking
+      const isUnknown = monitorStatusRef.current === 'unknown' || isPending || isSslChecking
       let delay = 15000 // Normal detail polling: 15s
 
       if (isUnknown) {
@@ -1766,7 +2087,7 @@ function Detail({
         }
         const elapsed = Date.now() - unknownStartRef.current
         if (elapsed < 45000) {
-          delay = 2000 // Fast polling: 2s for unknown (per Section 30)
+          delay = 2000 // Fast polling: 2s for unknown / pending (per Section 35)
         } else {
           delay = 15000 // Timeout: drop back to normal 15s
         }
@@ -1783,12 +2104,16 @@ function Detail({
 
     scheduleNextStatus()
 
-    // Background interval: 60s for metrics, checks, incidents
+    // Background interval: 60s for metrics, checks, incidents, or hbEvents
     const fullTimer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
-        loadMetrics(range)
-        loadChecks()
         loadIncidents()
+        if (monitor?.type === 'heartbeat') {
+          loadHeartbeatEvents()
+        } else {
+          loadMetrics(range)
+          loadChecks()
+        }
       }
     }, 60000)
     fullTimerRef.current = fullTimer
@@ -1796,9 +2121,13 @@ function Detail({
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
         loadMonitor(true)
-        loadMetrics(range)
-        loadChecks()
         loadIncidents()
+        if (monitor?.type === 'heartbeat') {
+          loadHeartbeatEvents()
+        } else {
+          loadMetrics(range)
+          loadChecks()
+        }
         scheduleNextStatus()
       } else {
         if (pollTimerRef.current !== null) {
@@ -1810,9 +2139,13 @@ function Detail({
 
     const handleFocus = () => {
       loadMonitor(true)
-      loadMetrics(range)
-      loadChecks()
       loadIncidents()
+      if (monitor?.type === 'heartbeat') {
+        loadHeartbeatEvents()
+      } else {
+        loadMetrics(range)
+        loadChecks()
+      }
       scheduleNextStatus()
     }
 
@@ -1830,7 +2163,7 @@ function Detail({
       document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('focus', handleFocus)
     }
-  }, [id, loadMonitor, loadMetrics, loadChecks, loadIncidents, range, monitor?.status === 'unknown'])
+  }, [id, loadMonitor, loadMetrics, loadChecks, loadHeartbeatEvents, loadIncidents, range, monitor?.type])
 
   if (error) {
     return (
@@ -1861,7 +2194,7 @@ function Detail({
           ? {
               ...prev,
               is_active: true,
-              status: 'unknown',
+              status: prev.type === 'heartbeat' ? 'pending' : 'unknown',
               ssl_status: prev.ssl_monitoring_enabled ? 'unknown' : prev.ssl_status,
               last_checked_at: null,
             }
@@ -1890,8 +2223,7 @@ function Detail({
             ? {
                 ...prev,
                 ...updated,
-                // If resuming, keep status as unknown if worker has not evaluated yet
-                status: isResuming ? (updated.status || 'unknown') : updated.status,
+                status: isResuming ? (updated.status || (updated.type === 'heartbeat' ? 'pending' : 'unknown')) : updated.status,
               }
             : null,
         )
@@ -1907,6 +2239,28 @@ function Detail({
       if (isMountedRef.current) {
         setUpdatingStatus(false)
       }
+    }
+  }
+
+  const handleRotateToken = async () => {
+    if (
+      !window.confirm(
+        'Rotating this token will immediately invalidate the current heartbeat URL.\n\nAny scripts or scheduled jobs using the old URL will fail to authenticate until updated.\n\nAre you sure you want to rotate the token?',
+      )
+    ) {
+      return
+    }
+
+    setRotatingToken(true)
+    try {
+      const res = await regenerateHeartbeatToken(id)
+      setRotatedToken(res.heartbeat_token)
+      onShowToast('Heartbeat token rotated')
+      loadHeartbeatEvents()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to rotate token.')
+    } finally {
+      setRotatingToken(false)
     }
   }
 
@@ -1946,13 +2300,26 @@ function Detail({
       <div className="detail-head">
         <div>
           <span className="eyebrow">
-            MONITOR / {String(monitor.id).slice(0, 8)}
+            {monitor.type === 'heartbeat' ? 'HEARTBEAT MONITOR' : 'MONITOR'} / {String(monitor.id).slice(0, 8)}
           </span>
           <h2>{monitor.name}</h2>
-          <a href={monitor.url} target="_blank" rel="noreferrer">
-            {monitor.url}
-            <ExternalLink size={13} />
-          </a>
+          {monitor.type === 'heartbeat' ? (
+            <div style={{ marginTop: 4 }}>
+              <span className="type-badge heartbeat" style={{ display: 'inline-block' }}>
+                HEARTBEAT INGESTION
+              </span>
+              {monitor.description && (
+                <p style={{ fontSize: 13, color: 'var(--muted)', margin: '4px 0 0' }}>
+                  {monitor.description}
+                </p>
+              )}
+            </div>
+          ) : (
+            <a href={monitor.url || ''} target="_blank" rel="noreferrer">
+              {monitor.url || ''}
+              <ExternalLink size={13} />
+            </a>
+          )}
         </div>
         <StatusBadge status={monitor.status} />
       </div>
@@ -1991,435 +2358,697 @@ function Detail({
         </button>
       </div>
 
-      {/* Current Status | Configuration */}
-      <div className="detail-grid">
-        <div className="detail-block">
-          <span className="eyebrow">CURRENT STATUS</span>
-          <strong className="big-status">
-            <span
-              className={`state-dot ${
-                monitor.status === 'down'
-                  ? 'down'
-                  : monitor.status === 'degraded'
-                    ? 'degraded'
-                    : monitor.status === 'unknown'
-                      ? 'unknown'
-                      : ''
-              }`}
-            />
-            <span className="status-text-transition">
-              {monitor.status === 'unknown'
-                ? 'Waiting for first check'
-                : statusMeta[monitor.status]?.label || 'Unknown'}
-            </span>
-          </strong>
-
-          <div className="snapshot-grid">
-            <div>
-              <span>HTTP status</span>
-              <strong className="status-text-transition">
-                {monitor.last_http_status ?? '—'}
-              </strong>
+      {monitor.type === 'heartbeat' ? (
+        <>
+          {/* Heartbeat Status Banner if Pending */}
+          {monitor.status === 'pending' && (
+            <div className="ssl-alert-box" style={{ borderColor: 'var(--cyan)', background: 'rgba(0, 240, 255, 0.05)', color: 'var(--cyan)', marginBottom: 20 }}>
+              <Clock3 size={16} />
+              <div>
+                <strong style={{ display: 'block', fontSize: 13, color: 'var(--text)' }}>Waiting for first heartbeat</strong>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  Send your first heartbeat after your scheduled job completes successfully to activate deadline monitoring.
+                </span>
+              </div>
             </div>
-            <div>
-              <span>Response time</span>
-              <strong className="status-text-transition">
-                {formatResponseTime(monitor.last_response_ms)}
-              </strong>
-            </div>
-            <div>
-              <span>Last checked</span>
-              <strong className="status-text-transition">
-                {monitor.status === 'unknown'
-                  ? 'Waiting for first check'
-                  : formatRelativeTime(monitor.last_checked_at)}
-              </strong>
-            </div>
-            <div>
-              <span>Next check</span>
-              <strong className="status-text-transition" title={nextCheck.tooltip}>
-                {monitor.status === 'unknown'
-                  ? 'Waiting for first check'
-                  : nextCheck.label}
-              </strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="detail-block">
-          <span className="eyebrow">CONFIGURATION</span>
-          <div className="config-list">
-            <div>
-              <span>Check every</span>
-              <strong>
-                {intervalOptions.find(
-                  ([n]) => n === monitor.interval_seconds,
-                )?.[1] || `${monitor.interval_seconds}s`}
-              </strong>
-            </div>
-            <div>
-              <span>Timeout</span>
-              <strong>{monitor.timeout_seconds} sec</strong>
-            </div>
-            <div>
-              <span>Expected HTTP</span>
-              <strong>
-                {monitor.expected_status_min}–{monitor.expected_status_max}
-              </strong>
-            </div>
-            <div>
-              <span>Degraded after</span>
-              <strong>{monitor.degraded_threshold_ms} ms</strong>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* SSL Certificate Card */}
-      <div className="ssl-card">
-        <div className="ssl-card-head">
-          <div>
-            <span className="eyebrow">SSL CERTIFICATE</span>
-            <h3>Certificate Validity</h3>
-          </div>
-          {monitor.ssl_monitoring_enabled && (
-            <SSLStatusBadge status={monitor.ssl_status} />
           )}
-        </div>
 
-        {!monitor.ssl_monitoring_enabled ? (
-          <div style={{ color: 'var(--muted)', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-            <span>SSL certificate monitoring is disabled for this monitor.</span>
-            <button
-              type="button"
-              className="secondary-button"
-              style={{ fontSize: 11, padding: '5px 10px' }}
-              onClick={() => setEditing(true)}
-            >
-              <Lock size={13} />
-              Configure SSL
-            </button>
-          </div>
-        ) : monitor.ssl_status === 'unknown' ? (
-          <div style={{ padding: '8px 0', display: 'flex', alignItems: 'center', gap: 10, color: 'var(--cyan)' }}>
-            <span className="loading-mark" style={{ width: 16, height: 16, borderWidth: 1 }} />
-            <span style={{ font: '12px monospace' }}>Checking certificate...</span>
-          </div>
-        ) : (
-          <>
-            <div className="ssl-grid">
-              <div className="ssl-item">
-                <span>STATUS</span>
-                <strong style={{ color: monitor.ssl_status === 'valid' ? 'var(--green)' : monitor.ssl_status === 'expiring_soon' ? 'var(--amber)' : (monitor.ssl_status === 'expired' || monitor.ssl_status === 'invalid') ? 'var(--red)' : 'var(--text)' }}>
-                  {sslStatusMeta[monitor.ssl_status || 'unknown']?.label || 'Unknown'}
-                </strong>
+          {/* Heartbeat Status Banner if Missed */}
+          {monitor.status === 'missed' && (
+            <div className="ssl-alert-box red" style={{ marginBottom: 20 }}>
+              <ShieldAlert size={16} />
+              <div>
+                <strong style={{ display: 'block', fontSize: 13, color: 'var(--red)' }}>Expected heartbeat not received</strong>
+                <span style={{ fontSize: 12, color: 'var(--muted)' }}>
+                  The deadline passed without a ping. An incident is open and will automatically resolve when the next heartbeat arrives.
+                </span>
               </div>
-              <div className="ssl-item">
-                <span>EXPIRES</span>
-                <strong>{formatSSLExpiry(monitor.ssl_expires_at)}</strong>
-              </div>
-              <div className={`ssl-item ${monitor.ssl_status === 'expiring_soon' ? 'expiring' : monitor.ssl_status === 'expired' ? 'expired' : ''}`}>
-                <span>REMAINING</span>
-                <strong>
-                  {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)}
-                </strong>
-              </div>
-              <div className="ssl-item">
-                <span>ISSUER</span>
-                <strong title={monitor.ssl_issuer || ''}>{monitor.ssl_issuer || '—'}</strong>
+            </div>
+          )}
+
+          {/* Heartbeat Status | Configuration */}
+          <div className="detail-grid">
+            <div className="detail-block">
+              <span className="eyebrow">CURRENT STATUS</span>
+              <strong className="big-status">
+                <span
+                  className={`state-dot ${
+                    monitor.status === 'missed'
+                      ? 'down'
+                      : monitor.status === 'healthy'
+                        ? ''
+                        : monitor.status === 'pending'
+                          ? 'unknown'
+                          : 'paused'
+                  }`}
+                />
+                <span className="status-text-transition">
+                  {statusMeta[monitor.status]?.label || 'Pending'}
+                </span>
+              </strong>
+
+              <div className="snapshot-grid">
+                <div>
+                  <span>Last heartbeat</span>
+                  <strong className="status-text-transition">
+                    {monitor.last_heartbeat_at ? formatRelativeTime(monitor.last_heartbeat_at) : 'Waiting for ping'}
+                  </strong>
+                </div>
+                <div>
+                  <span>Next expected</span>
+                  <strong className="status-text-transition">
+                    {monitor.status === 'pending' ? 'Pending first ping' : formatTimeUntil(monitor.next_expected_at)}
+                  </strong>
+                </div>
+                <div>
+                  <span>Grace period</span>
+                  <strong className="status-text-transition">
+                    {formatHeartbeatInterval(monitor.grace_period_seconds)}
+                  </strong>
+                </div>
+                <div>
+                  <span>Deadline</span>
+                  <strong className="status-text-transition" title={monitor.deadline_at ? formatAbsoluteTime(monitor.deadline_at) : undefined}>
+                    {monitor.status === 'pending' || !monitor.deadline_at
+                      ? 'Pending first ping'
+                      : formatAbsoluteTime(monitor.deadline_at)}
+                  </strong>
+                </div>
               </div>
             </div>
 
-            {/* Alert boxes for warnings / errors */}
-            {monitor.ssl_status === 'expiring_soon' && (
-              <div className="ssl-alert-box amber">
-                <ShieldAlert size={16} />
-                <span>
-                  Certificate is expiring soon: {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)} remaining (warning threshold: {monitor.ssl_warning_days} days).
-                </span>
+            <div className="detail-block">
+              <span className="eyebrow">CONFIGURATION</span>
+              <div className="config-list">
+                <div>
+                  <span>Expected interval</span>
+                  <strong>{formatHeartbeatInterval(monitor.expected_interval_seconds)}</strong>
+                </div>
+                <div>
+                  <span>Grace period</span>
+                  <strong>{formatHeartbeatInterval(monitor.grace_period_seconds)}</strong>
+                </div>
+                <div>
+                  <span>Created at</span>
+                  <strong style={{ fontSize: 11 }}>
+                    {monitor.created_at ? formatAbsoluteTime(monitor.created_at) : '—'}
+                  </strong>
+                </div>
+                <div>
+                  <span>Last updated</span>
+                  <strong style={{ fontSize: 11 }}>
+                    {monitor.updated_at ? formatAbsoluteTime(monitor.updated_at) : '—'}
+                  </strong>
+                </div>
               </div>
-            )}
+            </div>
+          </div>
 
-            {monitor.ssl_status === 'expired' && (
-              <div className="ssl-alert-box red">
-                <ShieldAlert size={16} />
-                <span>
-                  Certificate expired on {formatSSLExpiry(monitor.ssl_expires_at)}. Immediate renewal is required.
-                </span>
+          {/* Ingestion Endpoint Card */}
+          <div className="ssl-card" style={{ marginTop: 24 }}>
+            <div className="ssl-card-head">
+              <div>
+                <span className="eyebrow">INGESTION ENDPOINT</span>
+                <h3>Heartbeat URL & Bearer Token</h3>
               </div>
-            )}
-
-            {monitor.ssl_status === 'invalid' && (
-              <div className="ssl-alert-box red">
-                <ShieldAlert size={16} />
-                <span>
-                  Certificate validation failed: {monitor.ssl_error_message || 'Untrusted certificate authority or hostname mismatch.'}
-                </span>
-              </div>
-            )}
-
-            {monitor.ssl_status === 'check_failed' && (
-              <div className="ssl-alert-box amber">
-                <CircleAlert size={16} />
-                <span>
-                  SSL check failed: {monitor.ssl_error_message || 'Unable to establish TLS connection.'}
-                </span>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
-              <span className="muted" style={{ font: '10px monospace' }}>
-                Last checked: {formatRelativeTime(monitor.ssl_last_checked_at)}
-              </span>
               <button
                 type="button"
-                className="ssl-details-toggle"
-                onClick={() => {
-                  if (!showSslDetails && !sslDetails) {
-                    loadSSLDetails()
-                  }
-                  setShowSslDetails(!showSslDetails)
-                }}
+                className="secondary-button"
+                style={{ fontSize: 11, padding: '5px 10px' }}
+                disabled={rotatingToken}
+                onClick={handleRotateToken}
               >
-                <Lock size={12} />
-                {showSslDetails ? 'Hide certificate details' : 'View certificate details'}
-                <ChevronRight size={13} style={{ transform: showSslDetails ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                <RefreshCw size={12} className={rotatingToken ? 'spin' : ''} />
+                {rotatingToken ? 'Rotating...' : 'Rotate Token'}
               </button>
             </div>
 
-            {showSslDetails && (
-              <div className="ssl-expanded-grid">
-                <div className="ssl-detail-row">
-                  <span>SUBJECT</span>
-                  <strong>{sslDetails?.subject || monitor.ssl_subject || formatHostname(monitor.url)}</strong>
+            <p style={{ fontSize: 13, color: 'var(--muted)', margin: '8px 0 14px' }}>
+              Your secret token was displayed at creation. The endpoint accepts <code style={{ color: 'var(--cyan)' }}>POST</code> requests without authentication headers.
+            </p>
+
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input
+                readOnly
+                value={`${getApiBaseUrl()}/heartbeat/••••••••••••••••••••••••••••••••`}
+                style={{ fontFamily: 'monospace', fontSize: 11, background: '#090d16', flex: 1, letterSpacing: '0.1em' }}
+              />
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: 4 }}>
+                Integration Example (cURL)
+              </span>
+              <pre className="secret-box" style={{ margin: 0, fontSize: 11, lineHeight: 1.5 }}>
+                {`curl -fsS -X POST "${getApiBaseUrl()}/heartbeat/YOUR_SECRET_TOKEN"`}
+              </pre>
+            </div>
+          </div>
+
+          {/* 01 Recent Heartbeat Events */}
+          <div className="detail-section">
+            <div className="detail-section-head">
+              <div className="detail-section-title">
+                <span className="eyebrow">01 / HISTORY</span>
+                <h3>Recent Heartbeat Events</h3>
+              </div>
+              <button
+                type="button"
+                className="secondary-button"
+                style={{ padding: '5px 9px', fontSize: 11 }}
+                onClick={() => loadHeartbeatEvents()}
+              >
+                <RefreshCw size={12} />
+                Refresh
+              </button>
+            </div>
+
+            {hbEventsError ? (
+              <ErrorBanner message={hbEventsError} retry={() => loadHeartbeatEvents()} />
+            ) : hbEventsLoading ? (
+              <SkeletonList />
+            ) : hbEvents.length ? (
+              <div className="checks-table-wrap">
+                <div className="checks-table-head">
+                  <span>TIME</span>
+                  <span>EVENT</span>
+                  <span>IP / ORIGIN</span>
+                  <span>RESULT</span>
                 </div>
-                <div className="ssl-detail-row">
-                  <span>ISSUER</span>
-                  <strong>{sslDetails?.issuer || monitor.ssl_issuer || '—'}</strong>
+                {hbEvents.map((ev) => {
+                  const meta = hbEventMeta[ev.event_type] || {
+                    label: ev.event_type,
+                    result: ev.event_type,
+                    className: 'muted',
+                  }
+                  return (
+                    <div key={ev.id} className="check-item-row">
+                      <span title={formatAbsoluteTime(ev.received_at)} className="mono">
+                        {formatTimeWithSeconds(ev.received_at)}
+                      </span>
+                      <span>{meta.label}</span>
+                      <span className="mono" style={{ color: 'var(--muted)' }}>
+                        {ev.ip_address || '—'}
+                      </span>
+                      <div className="check-result-cell">
+                        <span className={`check-dot ${meta.className}`} />
+                        <span>{meta.result}</span>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : (
+              <Empty
+                title="No heartbeat events recorded yet."
+                copy="Pings to the ingestion endpoint will appear here once your job runs."
+              />
+            )}
+          </div>
+
+          {/* 02 Incident History */}
+          <div className="detail-section">
+            <div className="detail-section-head">
+              <div className="detail-section-title">
+                <span className="eyebrow">02 / INCIDENTS</span>
+                <h3>Incident History</h3>
+              </div>
+            </div>
+
+            {incidentsError ? (
+              <ErrorBanner message={incidentsError} retry={() => loadIncidents()} />
+            ) : incidentsLoading ? (
+              <SkeletonList />
+            ) : incidents.length ? (
+              <div className="checks-table-wrap">
+                <div className="incident-history-head">
+                  <span>STATUS</span>
+                  <span>STARTED</span>
+                  <span>DURATION</span>
+                  <span>CAUSE</span>
                 </div>
-                <div className="ssl-detail-row">
-                  <span>HOSTNAME / PORT</span>
-                  <strong>{formatHostname(monitor.url)}:443</strong>
+                {incidents.map((inc) => (
+                  <div key={inc.id} className="incident-history-row">
+                    <div>
+                      <span className={`incident-status ${inc.status}`}>
+                        {inc.status === 'open' ? 'ACTIVE INCIDENT' : 'RESOLVED'}
+                      </span>
+                    </div>
+                    <span title={formatAbsoluteTime(inc.started_at)} className="mono">
+                      {formatRelativeTime(inc.started_at)}
+                    </span>
+                    <span className="mono">
+                      {inc.status === 'open'
+                        ? 'Ongoing'
+                        : formatDuration(inc.duration_seconds)}
+                    </span>
+                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>
+                      {inc.cause}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Empty
+                title="No incidents"
+                copy="No service disruptions recorded for this monitor."
+              />
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* Current Status | Configuration */}
+          <div className="detail-grid">
+            <div className="detail-block">
+              <span className="eyebrow">CURRENT STATUS</span>
+              <strong className="big-status">
+                <span
+                  className={`state-dot ${
+                    monitor.status === 'down'
+                      ? 'down'
+                      : monitor.status === 'degraded'
+                        ? 'degraded'
+                        : monitor.status === 'unknown'
+                          ? 'unknown'
+                          : ''
+                  }`}
+                />
+                <span className="status-text-transition">
+                  {monitor.status === 'unknown'
+                    ? 'Waiting for first check'
+                    : statusMeta[monitor.status]?.label || 'Unknown'}
+                </span>
+              </strong>
+
+              <div className="snapshot-grid">
+                <div>
+                  <span>HTTP status</span>
+                  <strong className="status-text-transition">
+                    {monitor.last_http_status ?? '—'}
+                  </strong>
                 </div>
-                <div className="ssl-detail-row">
-                  <span>VALID FROM</span>
-                  <strong>{formatAbsoluteTime(sslDetails?.valid_from || monitor.ssl_valid_from)}</strong>
+                <div>
+                  <span>Response time</span>
+                  <strong className="status-text-transition">
+                    {formatResponseTime(monitor.last_response_ms)}
+                  </strong>
                 </div>
-                <div className="ssl-detail-row">
-                  <span>VALID UNTIL</span>
-                  <strong>{formatAbsoluteTime(sslDetails?.expires_at || monitor.ssl_expires_at)}</strong>
+                <div>
+                  <span>Last checked</span>
+                  <strong className="status-text-transition">
+                    {monitor.status === 'unknown'
+                      ? 'Waiting for first check'
+                      : formatRelativeTime(monitor.last_checked_at)}
+                  </strong>
                 </div>
-                <div className="ssl-detail-row">
-                  <span>SERIAL NUMBER</span>
-                  <strong>{sslDetails?.serial_number || monitor.ssl_serial_number || '—'}</strong>
+                <div>
+                  <span>Next check</span>
+                  <strong className="status-text-transition" title={nextCheck.tooltip}>
+                    {monitor.status === 'unknown'
+                      ? 'Waiting for first check'
+                      : nextCheck.label}
+                  </strong>
                 </div>
-                <div className="ssl-detail-row" style={{ gridColumn: 'span 2' }}>
-                  <span>SHA-256 FINGERPRINT</span>
-                  <strong>{sslDetails?.fingerprint_sha256 || monitor.ssl_fingerprint_sha256 || '—'}</strong>
+              </div>
+            </div>
+
+            <div className="detail-block">
+              <span className="eyebrow">CONFIGURATION</span>
+              <div className="config-list">
+                <div>
+                  <span>Check every</span>
+                  <strong>
+                    {intervalOptions.find(
+                      ([n]) => n === monitor.interval_seconds,
+                    )?.[1] || `${monitor.interval_seconds}s`}
+                  </strong>
                 </div>
-                {monitor.ssl_last_successful_check_at && (
-                  <div className="ssl-detail-row">
-                    <span>LAST SUCCESSFUL CHECK</span>
-                    <strong>{formatAbsoluteTime(monitor.ssl_last_successful_check_at)}</strong>
+                <div>
+                  <span>Timeout</span>
+                  <strong>{monitor.timeout_seconds} sec</strong>
+                </div>
+                <div>
+                  <span>Expected HTTP</span>
+                  <strong>
+                    {monitor.expected_status_min}–{monitor.expected_status_max}
+                  </strong>
+                </div>
+                <div>
+                  <span>Degraded after</span>
+                  <strong>{monitor.degraded_threshold_ms} ms</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* SSL Certificate Card */}
+          <div className="ssl-card">
+            <div className="ssl-card-head">
+              <div>
+                <span className="eyebrow">SSL CERTIFICATE</span>
+                <h3>Certificate Validity</h3>
+              </div>
+              {monitor.ssl_monitoring_enabled && (
+                <SSLStatusBadge status={monitor.ssl_status} />
+              )}
+            </div>
+
+            {!monitor.ssl_monitoring_enabled ? (
+              <div style={{ color: 'var(--muted)', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+                <span>SSL certificate monitoring is disabled for this monitor.</span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  style={{ fontSize: 11, padding: '5px 10px' }}
+                  onClick={() => setEditing(true)}
+                >
+                  <Lock size={13} />
+                  Configure SSL
+                </button>
+              </div>
+            ) : monitor.ssl_status === 'unknown' ? (
+              <div style={{ padding: '8px 0', display: 'flex', alignItems: 'center', gap: 10, color: 'var(--cyan)' }}>
+                <span className="loading-mark" style={{ width: 16, height: 16, borderWidth: 1 }} />
+                <span style={{ font: '12px monospace' }}>Checking certificate...</span>
+              </div>
+            ) : (
+              <>
+                <div className="ssl-grid">
+                  <div className="ssl-item">
+                    <span>STATUS</span>
+                    <strong style={{ color: monitor.ssl_status === 'valid' ? 'var(--green)' : monitor.ssl_status === 'expiring_soon' ? 'var(--amber)' : (monitor.ssl_status === 'expired' || monitor.ssl_status === 'invalid') ? 'var(--red)' : 'var(--text)' }}>
+                      {sslStatusMeta[monitor.ssl_status || 'unknown']?.label || 'Unknown'}
+                    </strong>
+                  </div>
+                  <div className="ssl-item">
+                    <span>EXPIRES</span>
+                    <strong>{formatSSLExpiry(monitor.ssl_expires_at)}</strong>
+                  </div>
+                  <div className={`ssl-item ${monitor.ssl_status === 'expiring_soon' ? 'expiring' : monitor.ssl_status === 'expired' ? 'expired' : ''}`}>
+                    <span>REMAINING</span>
+                    <strong>
+                      {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)}
+                    </strong>
+                  </div>
+                  <div className="ssl-item">
+                    <span>ISSUER</span>
+                    <strong title={monitor.ssl_issuer || ''}>{monitor.ssl_issuer || '—'}</strong>
+                  </div>
+                </div>
+
+                {/* Alert boxes for warnings / errors */}
+                {monitor.ssl_status === 'expiring_soon' && (
+                  <div className="ssl-alert-box amber">
+                    <ShieldAlert size={16} />
+                    <span>
+                      Certificate is expiring soon: {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)} remaining (warning threshold: {monitor.ssl_warning_days} days).
+                    </span>
                   </div>
                 )}
-                {monitor.ssl_error_message && (
-                  <div className="ssl-detail-row" style={{ gridColumn: 'span 2' }}>
-                    <span>VALIDATION MESSAGE</span>
-                    <strong style={{ color: 'var(--red)' }}>{monitor.ssl_error_message}</strong>
+
+                {monitor.ssl_status === 'expired' && (
+                  <div className="ssl-alert-box red">
+                    <ShieldAlert size={16} />
+                    <span>
+                      Certificate expired on {formatSSLExpiry(monitor.ssl_expires_at)}. Immediate renewal is required.
+                    </span>
                   </div>
                 )}
+
+                {monitor.ssl_status === 'invalid' && (
+                  <div className="ssl-alert-box red">
+                    <ShieldAlert size={16} />
+                    <span>
+                      Certificate validation failed: {monitor.ssl_error_message || 'Untrusted certificate authority or hostname mismatch.'}
+                    </span>
+                  </div>
+                )}
+
+                {monitor.ssl_status === 'check_failed' && (
+                  <div className="ssl-alert-box amber">
+                    <CircleAlert size={16} />
+                    <span>
+                      SSL check failed: {monitor.ssl_error_message || 'Unable to establish TLS connection.'}
+                    </span>
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+                  <span className="muted" style={{ font: '10px monospace' }}>
+                    Last checked: {formatRelativeTime(monitor.ssl_last_checked_at)}
+                  </span>
+                  <button
+                    type="button"
+                    className="ssl-details-toggle"
+                    onClick={() => {
+                      if (!showSslDetails && !sslDetails) {
+                        loadSSLDetails()
+                      }
+                      setShowSslDetails(!showSslDetails)
+                    }}
+                  >
+                    <Lock size={12} />
+                    {showSslDetails ? 'Hide certificate details' : 'View certificate details'}
+                    <ChevronRight size={13} style={{ transform: showSslDetails ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease' }} />
+                  </button>
+                </div>
+
+                {showSslDetails && (
+                  <div className="ssl-expanded-grid">
+                    <div className="ssl-detail-row">
+                      <span>SUBJECT</span>
+                      <strong>{sslDetails?.subject || monitor.ssl_subject || formatHostname(monitor.url || '')}</strong>
+                    </div>
+                    <div className="ssl-detail-row">
+                      <span>ISSUER</span>
+                      <strong>{sslDetails?.issuer || monitor.ssl_issuer || '—'}</strong>
+                    </div>
+                    <div className="ssl-detail-row">
+                      <span>HOSTNAME / PORT</span>
+                      <strong>{formatHostname(monitor.url || '')}:443</strong>
+                    </div>
+                    <div className="ssl-detail-row">
+                      <span>VALID FROM</span>
+                      <strong>{formatAbsoluteTime(sslDetails?.valid_from || monitor.ssl_valid_from)}</strong>
+                    </div>
+                    <div className="ssl-detail-row">
+                      <span>VALID UNTIL</span>
+                      <strong>{formatAbsoluteTime(sslDetails?.expires_at || monitor.ssl_expires_at)}</strong>
+                    </div>
+                    <div className="ssl-detail-row">
+                      <span>SERIAL NUMBER</span>
+                      <strong>{sslDetails?.serial_number || monitor.ssl_serial_number || '—'}</strong>
+                    </div>
+                    <div className="ssl-detail-row" style={{ gridColumn: 'span 2' }}>
+                      <span>SHA-256 FINGERPRINT</span>
+                      <strong>{sslDetails?.fingerprint_sha256 || monitor.ssl_fingerprint_sha256 || '—'}</strong>
+                    </div>
+                    {monitor.ssl_last_successful_check_at && (
+                      <div className="ssl-detail-row">
+                        <span>LAST SUCCESSFUL CHECK</span>
+                        <strong>{formatAbsoluteTime(monitor.ssl_last_successful_check_at)}</strong>
+                      </div>
+                    )}
+                    {monitor.ssl_error_message && (
+                      <div className="ssl-detail-row" style={{ gridColumn: 'span 2' }}>
+                        <span>VALIDATION MESSAGE</span>
+                        <strong style={{ color: 'var(--red)' }}>{monitor.ssl_error_message}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* 01 Performance Summary */}
+          <div className="detail-section">
+            <div className="detail-section-head">
+              <div className="detail-section-title">
+                <span className="eyebrow">01 / PERFORMANCE</span>
+                <h3>Performance Summary</h3>
+              </div>
+              <div className="range-toggle">
+                <button
+                  type="button"
+                  className={`range-btn ${range === '24h' ? 'active' : ''}`}
+                  onClick={() => {
+                    setRange('24h')
+                    loadMetrics('24h')
+                  }}
+                >
+                  24H
+                </button>
+                <button
+                  type="button"
+                  className={`range-btn ${range === '7d' ? 'active' : ''}`}
+                  onClick={() => {
+                    setRange('7d')
+                    loadMetrics('7d')
+                  }}
+                >
+                  7D
+                </button>
+              </div>
+            </div>
+
+            {metricsError ? (
+              <ErrorBanner message={metricsError} retry={() => loadMetrics(range)} />
+            ) : metricsLoading ? (
+              <div className="skeleton metrics-skeleton" />
+            ) : (
+              <div className="metrics" style={{ margin: '0 0 10px' }}>
+                <div className="metric">
+                  <span>UPTIME</span>
+                  <strong>{formatUptime(metrics?.uptime_percent)}</strong>
+                </div>
+                <div className="metric">
+                  <span>AVG RESPONSE</span>
+                  <strong>{formatResponseTime(metrics?.avg_response_ms)}</strong>
+                </div>
+                <div className="metric">
+                  <span>P95 RESPONSE</span>
+                  <strong>{formatResponseTime(metrics?.p95_response_ms)}</strong>
+                </div>
+                <div className="metric">
+                  <span>CHECKS</span>
+                  <strong>{metrics?.total_checks ?? '—'}</strong>
+                </div>
               </div>
             )}
-          </>
-        )}
-      </div>
-
-      {/* 01 Performance Summary */}
-      <div className="detail-section">
-        <div className="detail-section-head">
-          <div className="detail-section-title">
-            <span className="eyebrow">01 / PERFORMANCE</span>
-            <h3>Performance Summary</h3>
           </div>
-          <div className="range-toggle">
-            <button
-              type="button"
-              className={`range-btn ${range === '24h' ? 'active' : ''}`}
-              onClick={() => {
-                setRange('24h')
-                loadMetrics('24h')
-              }}
-            >
-              24H
-            </button>
-            <button
-              type="button"
-              className={`range-btn ${range === '7d' ? 'active' : ''}`}
-              onClick={() => {
-                setRange('7d')
-                loadMetrics('7d')
-              }}
-            >
-              7D
-            </button>
+
+          {/* 02 Response Time */}
+          <div className="detail-section">
+            <div className="detail-section-head">
+              <div className="detail-section-title">
+                <span className="eyebrow">02 / LATENCY</span>
+                <h3>Response Time</h3>
+              </div>
+            </div>
+
+            {metricsError ? (
+              <ErrorBanner message={metricsError} retry={() => loadMetrics(range)} />
+            ) : metricsLoading ? (
+              <div className="skeleton" style={{ height: 210 }} />
+            ) : (
+              <ResponseTimeChart
+                points={metrics?.points || []}
+              />
+            )}
           </div>
-        </div>
 
-        {metricsError ? (
-          <ErrorBanner message={metricsError} retry={() => loadMetrics(range)} />
-        ) : metricsLoading ? (
-          <div className="skeleton metrics-skeleton" />
-        ) : (
-          <div className="metrics" style={{ margin: '0 0 10px' }}>
-            <div className="metric">
-              <span>UPTIME</span>
-              <strong>{formatUptime(metrics?.uptime_percent)}</strong>
+          {/* 03 Recent Checks */}
+          <div className="detail-section">
+            <div className="detail-section-head">
+              <div className="detail-section-title">
+                <span className="eyebrow">03 / LOGS</span>
+                <h3>Recent Checks</h3>
+              </div>
+              <button
+                type="button"
+                className="secondary-button"
+                style={{ padding: '5px 9px', fontSize: 11 }}
+                onClick={() => loadChecks()}
+              >
+                <RefreshCw size={12} />
+                Refresh
+              </button>
             </div>
-            <div className="metric">
-              <span>AVG RESPONSE</span>
-              <strong>{formatResponseTime(metrics?.avg_response_ms)}</strong>
-            </div>
-            <div className="metric">
-              <span>P95 RESPONSE</span>
-              <strong>{formatResponseTime(metrics?.p95_response_ms)}</strong>
-            </div>
-            <div className="metric">
-              <span>CHECKS</span>
-              <strong>{metrics?.total_checks ?? '—'}</strong>
-            </div>
-          </div>
-        )}
-      </div>
 
-      {/* 02 Response Time */}
-      <div className="detail-section">
-        <div className="detail-section-head">
-          <div className="detail-section-title">
-            <span className="eyebrow">02 / LATENCY</span>
-            <h3>Response Time</h3>
-          </div>
-        </div>
-
-        {metricsError ? (
-          <ErrorBanner message={metricsError} retry={() => loadMetrics(range)} />
-        ) : metricsLoading ? (
-          <div className="skeleton" style={{ height: 210 }} />
-        ) : (
-          <ResponseTimeChart
-            points={metrics?.points || []}
-          />
-        )}
-      </div>
-
-      {/* 03 Recent Checks */}
-      <div className="detail-section">
-        <div className="detail-section-head">
-          <div className="detail-section-title">
-            <span className="eyebrow">03 / LOGS</span>
-            <h3>Recent Checks</h3>
-          </div>
-          <button
-            type="button"
-            className="secondary-button"
-            style={{ padding: '5px 9px', fontSize: 11 }}
-            onClick={() => loadChecks()}
-          >
-            <RefreshCw size={12} />
-            Refresh
-          </button>
-        </div>
-
-        {checksError ? (
-          <ErrorBanner message={checksError} retry={() => loadChecks()} />
-        ) : checksLoading ? (
-          <SkeletonList />
-        ) : checks.length ? (
-          <div className="checks-table-wrap">
-            <div className="checks-table-head">
-              <span>TIME</span>
-              <span>HTTP</span>
-              <span>RESPONSE</span>
-              <span>RESULT</span>
-            </div>
-            {checks.map((chk) => (
-              <div key={chk.id} className="check-item-row">
-                <span title={formatAbsoluteTime(chk.checked_at)} className="mono">
-                  {formatTimeWithSeconds(chk.checked_at)}
-                </span>
-                <span className="mono">{chk.http_status ?? '—'}</span>
-                <span className="mono">{formatResponseTime(chk.response_ms)}</span>
-                <div className="check-result-cell">
-                  <span
-                    className={`check-dot ${chk.success ? 'success' : 'failed'}`}
-                  />
-                  <span>{chk.success ? 'Success' : 'Failed'}</span>
-                  {!chk.success && chk.error_type && (
-                    <span className="check-error-text">
-                      ({chk.error_type})
+            {checksError ? (
+              <ErrorBanner message={checksError} retry={() => loadChecks()} />
+            ) : checksLoading ? (
+              <SkeletonList />
+            ) : checks.length ? (
+              <div className="checks-table-wrap">
+                <div className="checks-table-head">
+                  <span>TIME</span>
+                  <span>HTTP</span>
+                  <span>RESPONSE</span>
+                  <span>RESULT</span>
+                </div>
+                {checks.map((chk) => (
+                  <div key={chk.id} className="check-item-row">
+                    <span title={formatAbsoluteTime(chk.checked_at)} className="mono">
+                      {formatTimeWithSeconds(chk.checked_at)}
                     </span>
-                  )}
-                </div>
+                    <span className="mono">{chk.http_status ?? '—'}</span>
+                    <span className="mono">{formatResponseTime(chk.response_ms)}</span>
+                    <div className="check-result-cell">
+                      <span
+                        className={`check-dot ${chk.success ? 'success' : 'failed'}`}
+                      />
+                      <span>{chk.success ? 'Success' : 'Failed'}</span>
+                      {!chk.success && chk.error_type && (
+                        <span className="check-error-text">
+                          ({chk.error_type})
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
+            ) : (
+              <Empty
+                title="No checks recorded yet."
+                copy="Checks will appear here once the monitoring worker tests your service."
+              />
+            )}
           </div>
-        ) : (
-          <Empty
-            title="No checks recorded yet."
-            copy="Checks will appear here once the monitoring worker tests your service."
-          />
-        )}
-      </div>
 
-      {/* 04 Incident History */}
-      <div className="detail-section">
-        <div className="detail-section-head">
-          <div className="detail-section-title">
-            <span className="eyebrow">04 / INCIDENTS</span>
-            <h3>Incident History</h3>
-          </div>
-        </div>
-
-        {incidentsError ? (
-          <ErrorBanner message={incidentsError} retry={() => loadIncidents()} />
-        ) : incidentsLoading ? (
-          <SkeletonList />
-        ) : incidents.length ? (
-          <div className="checks-table-wrap">
-            <div className="incident-history-head">
-              <span>STATUS</span>
-              <span>STARTED</span>
-              <span>DURATION</span>
-              <span>CAUSE</span>
+          {/* 04 Incident History */}
+          <div className="detail-section">
+            <div className="detail-section-head">
+              <div className="detail-section-title">
+                <span className="eyebrow">04 / INCIDENTS</span>
+                <h3>Incident History</h3>
+              </div>
             </div>
-            {incidents.map((inc) => (
-              <div key={inc.id} className="incident-history-row">
-                <div>
-                  <span className={`incident-status ${inc.status}`}>
-                    {inc.status === 'open' ? 'ACTIVE INCIDENT' : 'RESOLVED'}
-                  </span>
+
+            {incidentsError ? (
+              <ErrorBanner message={incidentsError} retry={() => loadIncidents()} />
+            ) : incidentsLoading ? (
+              <SkeletonList />
+            ) : incidents.length ? (
+              <div className="checks-table-wrap">
+                <div className="incident-history-head">
+                  <span>STATUS</span>
+                  <span>STARTED</span>
+                  <span>DURATION</span>
+                  <span>CAUSE</span>
                 </div>
-                <span title={formatAbsoluteTime(inc.started_at)} className="mono">
-                  {formatRelativeTime(inc.started_at)}
-                </span>
-                <span className="mono">
-                  {inc.status === 'open'
-                    ? 'Ongoing'
-                    : formatDuration(inc.duration_seconds)}
-                </span>
-                <span style={{ color: 'var(--muted)', fontSize: 12 }}>
-                  {inc.cause}
-                </span>
+                {incidents.map((inc) => (
+                  <div key={inc.id} className="incident-history-row">
+                    <div>
+                      <span className={`incident-status ${inc.status}`}>
+                        {inc.status === 'open' ? 'ACTIVE INCIDENT' : 'RESOLVED'}
+                      </span>
+                    </div>
+                    <span title={formatAbsoluteTime(inc.started_at)} className="mono">
+                      {formatRelativeTime(inc.started_at)}
+                    </span>
+                    <span className="mono">
+                      {inc.status === 'open'
+                        ? 'Ongoing'
+                        : formatDuration(inc.duration_seconds)}
+                    </span>
+                    <span style={{ color: 'var(--muted)', fontSize: 12 }}>
+                      {inc.cause}
+                    </span>
+                  </div>
+                ))}
               </div>
-            ))}
+            ) : (
+              <Empty
+                title="No incidents"
+                copy="No service disruptions recorded for this monitor."
+              />
+            )}
           </div>
-        ) : (
-          <Empty
-            title="No incidents"
-            copy="No service disruptions recorded for this monitor."
-          />
-        )}
-      </div>
+        </>
+      )}
 
       {editing && (
         <MonitorForm
@@ -2429,6 +3058,15 @@ function Detail({
             await patch(payload)
             setEditing(false)
           }}
+        />
+      )}
+
+      {rotatedToken && (
+        <HeartbeatSecretDisplayModal
+          token={rotatedToken}
+          title="Heartbeat Token Rotated"
+          subtitle="Your old token was invalidated immediately. Update your scripts and cron jobs with the new endpoint URL."
+          onClose={() => setRotatedToken(null)}
         />
       )}
     </section>

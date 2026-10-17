@@ -1,9 +1,14 @@
+export type MonitorType = 'http' | 'heartbeat'
+
 export type MonitorStatus =
   | 'unknown'
   | 'operational'
   | 'degraded'
   | 'down'
   | 'paused'
+  | 'pending'
+  | 'healthy'
+  | 'missed'
 
 export type SSLStatus =
   | 'unknown'
@@ -23,9 +28,10 @@ export interface User {
 
 export interface Monitor {
   id: string | number
-  type?: string
+  type?: MonitorType
   name: string
-  url: string
+  description?: string | null
+  url?: string | null
   interval_seconds: number
   timeout_seconds: number
   expected_status_min: number
@@ -55,6 +61,12 @@ export interface Monitor {
   ssl_last_successful_check_at?: string | null
   ssl_error_type?: string | null
   ssl_error_message?: string | null
+  expected_interval_seconds?: number | null
+  grace_period_seconds?: number | null
+  last_heartbeat_at?: string | null
+  next_expected_at?: string | null
+  deadline_at?: string | null
+  heartbeat_token?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -87,18 +99,23 @@ export interface NotificationItem {
 
 export interface CreateMonitorPayload {
   name: string
-  url: string
-  interval_seconds: number
-  timeout_seconds: number
-  expected_status_min: number
-  expected_status_max: number
-  degraded_threshold_ms: number
+  description?: string | null
+  type?: MonitorType
+  url?: string
+  interval_seconds?: number
+  timeout_seconds?: number
+  expected_status_min?: number
+  expected_status_max?: number
+  degraded_threshold_ms?: number
   ssl_monitoring_enabled?: boolean
   ssl_warning_days?: number
+  expected_interval_seconds?: number
+  grace_period_seconds?: number
 }
 
 export interface UpdateMonitorPayload {
   name?: string
+  description?: string | null
   url?: string
   interval_seconds?: number
   timeout_seconds?: number
@@ -108,6 +125,8 @@ export interface UpdateMonitorPayload {
   is_active?: boolean
   ssl_monitoring_enabled?: boolean
   ssl_warning_days?: number
+  expected_interval_seconds?: number
+  grace_period_seconds?: number
 }
 
 export interface SSLDetails {
@@ -448,5 +467,38 @@ export async function getMonitorSSLHistory(
   limit = 30,
 ): Promise<SSLCheckHistoryResponse> {
   return apiFetch<SSLCheckHistoryResponse>(`/monitors/${id}/ssl/history?limit=${limit}`)
+}
+
+export interface HeartbeatEvent {
+  id: number
+  monitor_id: number
+  received_at: string
+  event_type: string
+  ip_address?: string | null
+}
+
+export interface HeartbeatEventsResponse {
+  items: HeartbeatEvent[]
+  count: number
+}
+
+export interface HeartbeatRegenerateResponse {
+  heartbeat_token: string
+  message: string
+}
+
+export async function regenerateHeartbeatToken(
+  id: string | number,
+): Promise<HeartbeatRegenerateResponse> {
+  return apiFetch<HeartbeatRegenerateResponse>(`/monitors/${id}/heartbeat/regenerate-token`, {
+    method: 'POST',
+  })
+}
+
+export async function getHeartbeatEvents(
+  id: string | number,
+  limit = 30,
+): Promise<HeartbeatEventsResponse> {
+  return apiFetch<HeartbeatEventsResponse>(`/monitors/${id}/heartbeat/events?limit=${limit}`)
 }
 

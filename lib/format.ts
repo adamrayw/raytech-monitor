@@ -143,3 +143,30 @@ export function formatSSLDaysRemaining(expiresAt?: string | null, daysRemaining?
   return days === 1 ? '1 day' : `${days} days`
 }
 
+export function formatHeartbeatInterval(seconds?: number | null): string {
+  if (!seconds) return '—'
+  if (seconds < 60) return `${seconds}s`
+  if (seconds < 3600) {
+    const mins = Math.round(seconds / 60)
+    return mins === 1 ? '1 minute' : `${mins} minutes`
+  }
+  const hours = Math.round(seconds / 3600)
+  return hours === 1 ? '1 hour' : `${hours} hours`
+}
+
+export function formatTimeUntil(isoDate?: string | null): string {
+  if (!isoDate) return '—'
+  const time = new Date(isoDate).getTime()
+  if (isNaN(time)) return '—'
+  const diffSec = Math.floor((time - Date.now()) / 1000)
+  if (diffSec <= 0) {
+    const overdueSec = Math.abs(diffSec)
+    if (overdueSec < 60) return `${overdueSec}s overdue`
+    if (overdueSec < 3600) return `${Math.floor(overdueSec / 60)}m overdue`
+    return `${Math.floor(overdueSec / 3600)}h overdue`
+  }
+  if (diffSec < 60) return `in ${diffSec}s`
+  if (diffSec < 3600) return `in ${Math.floor(diffSec / 60)}m`
+  return `in ${Math.floor(diffSec / 3600)}h`
+}
+
