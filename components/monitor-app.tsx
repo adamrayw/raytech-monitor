@@ -1099,7 +1099,8 @@ function HeartbeatSecretDisplayModal({
   onDone?: () => void
 }) {
   const [copied, setCopied] = useState(false)
-  const [copiedCurl, setCopiedCurl] = useState(false)
+  const [copiedSnippet, setCopiedSnippet] = useState(false)
+  const [activeTab, setActiveTab] = useState<'curl' | 'sh'>('curl')
 
   const endpointUrl = `${getApiBaseUrl()}/heartbeat/${token}`
   const curlCommand = `curl -fsS -X POST "${endpointUrl}"`
@@ -1107,32 +1108,77 @@ function HeartbeatSecretDisplayModal({
 
   return (
     <div className="modal-backdrop">
-      <div className="modal" style={{ maxWidth: 540 }}>
-        <div className="modal-head">
+      <div className="modal" style={{ maxWidth: 580, width: '100%', boxSizing: 'border-box' }}>
+        <div className="modal-head" style={{ marginBottom: 16 }}>
           <div>
             <span className="eyebrow" style={{ color: 'var(--cyan)' }}>BEARER CREDENTIAL</span>
             <h3>{title}</h3>
           </div>
         </div>
 
-        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '12px 0 16px' }}>
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '0 0 16px' }}>
           {subtitle}
         </p>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {/* 4-Step Onboarding Guide */}
+        <div className="hb-onboarding">
+          <span className="eyebrow" style={{ color: 'var(--cyan)', display: 'block', marginBottom: 4 }}>
+            HOW HEARTBEAT MONITORING WORKS
+          </span>
+          <div className="hb-onboarding-grid">
+            <div className="hb-step-item">
+              <span className="hb-step-badge">1</span>
+              <div className="hb-step-content">
+                <strong>Create Monitor</strong>
+                <span>Configured interval & grace period are saved in Pending status.</span>
+              </div>
+            </div>
+            <div className="hb-step-item">
+              <span className="hb-step-badge">2</span>
+              <div className="hb-step-content">
+                <strong>Add to your script</strong>
+                <span>Call the heartbeat endpoint ONLY after your job exits successfully.</span>
+              </div>
+            </div>
+            <div className="hb-step-item">
+              <span className="hb-step-badge">3</span>
+              <div className="hb-step-content">
+                <strong>Run & activate</strong>
+                <span>First successful heartbeat activates the schedule and turns status Healthy.</span>
+              </div>
+            </div>
+            <div className="hb-step-item">
+              <span className="hb-step-badge">4</span>
+              <div className="hb-step-content">
+                <strong>Automated alerts</strong>
+                <span>Raytech opens an incident and alerts you if a scheduled heartbeat is missed.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Heartbeat URL */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', minWidth: 0 }}>
           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Heartbeat URL
           </span>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, width: '100%', minWidth: 0 }}>
             <input
               readOnly
               value={endpointUrl}
-              style={{ fontFamily: 'monospace', fontSize: 11, background: '#090d16', flex: 1 }}
+              style={{
+                fontFamily: 'monospace',
+                fontSize: 11,
+                background: '#090d16',
+                flex: 1,
+                minWidth: 0,
+                boxSizing: 'border-box',
+              }}
             />
             <button
               type="button"
               className="secondary-button"
-              style={{ whiteSpace: 'nowrap' }}
+              style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
               onClick={() => {
                 navigator.clipboard.writeText(endpointUrl)
                 setCopied(true)
@@ -1145,40 +1191,61 @@ function HeartbeatSecretDisplayModal({
           </div>
         </div>
 
-        <div style={{ marginTop: 14 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-              cURL Example
-            </span>
+        {/* Integration Code Snippets (Tabbed) */}
+        <div style={{ marginTop: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button
+                type="button"
+                className={`secondary-button ${activeTab === 'curl' ? 'active' : ''}`}
+                style={{
+                  fontSize: 11,
+                  padding: '3px 10px',
+                  height: 'auto',
+                  borderColor: activeTab === 'curl' ? 'var(--cyan)' : undefined,
+                  color: activeTab === 'curl' ? 'var(--cyan)' : undefined,
+                }}
+                onClick={() => setActiveTab('curl')}
+              >
+                cURL
+              </button>
+              <button
+                type="button"
+                className={`secondary-button ${activeTab === 'sh' ? 'active' : ''}`}
+                style={{
+                  fontSize: 11,
+                  padding: '3px 10px',
+                  height: 'auto',
+                  borderColor: activeTab === 'sh' ? 'var(--cyan)' : undefined,
+                  color: activeTab === 'sh' ? 'var(--cyan)' : undefined,
+                }}
+                onClick={() => setActiveTab('sh')}
+              >
+                Shell Script
+              </button>
+            </div>
             <button
               type="button"
               className="secondary-button"
-              style={{ fontSize: 11, padding: '2px 8px', height: 'auto' }}
+              style={{ fontSize: 11, padding: '3px 10px', height: 'auto', whiteSpace: 'nowrap' }}
               onClick={() => {
-                navigator.clipboard.writeText(curlCommand)
-                setCopiedCurl(true)
-                setTimeout(() => setCopiedCurl(false), 2500)
+                const code = activeTab === 'curl' ? curlCommand : shellScript
+                navigator.clipboard.writeText(code)
+                setCopiedSnippet(true)
+                setTimeout(() => setCopiedSnippet(false), 2500)
               }}
             >
-              {copiedCurl ? 'Copied' : 'Copy cURL'}
+              {copiedSnippet ? <Check size={13} style={{ color: 'var(--green)' }} /> : <Copy size={13} />}
+              {copiedSnippet ? 'Copied' : `Copy ${activeTab === 'curl' ? 'cURL' : 'Script'}`}
             </button>
           </div>
-          <pre className="secret-box" style={{ margin: 0, fontSize: 11, lineHeight: 1.5 }}>
-            {curlCommand}
-          </pre>
-        </div>
-
-        <div style={{ marginTop: 14 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '0.05em', display: 'block', marginBottom: 4 }}>
-            Shell Script Example
-          </span>
-          <pre className="secret-box" style={{ margin: 0, fontSize: 11, lineHeight: 1.5 }}>
-            {shellScript}
+          <pre className="secret-box" style={{ margin: 0 }}>
+            {activeTab === 'curl' ? curlCommand : shellScript}
           </pre>
         </div>
 
         <div className="secret-box-warning">
-          <CircleAlert size={14} />
+          <CircleAlert size={14} style={{ flexShrink: 0 }} />
           <span>This secret token is displayed only once. Store it in your scheduled jobs now.</span>
         </div>
 
@@ -2506,11 +2573,11 @@ function Detail({
               Your secret token was displayed at creation. The endpoint accepts <code style={{ color: 'var(--cyan)' }}>POST</code> requests without authentication headers.
             </p>
 
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%', minWidth: 0 }}>
               <input
                 readOnly
                 value={`${getApiBaseUrl()}/heartbeat/••••••••••••••••••••••••••••••••`}
-                style={{ fontFamily: 'monospace', fontSize: 11, background: '#090d16', flex: 1, letterSpacing: '0.1em' }}
+                style={{ fontFamily: 'monospace', fontSize: 11, background: '#090d16', flex: 1, minWidth: 0, boxSizing: 'border-box', letterSpacing: '0.1em' }}
               />
             </div>
 
