@@ -110,3 +110,36 @@ export function formatHostname(url: string): string {
     return url
   }
 }
+
+export function formatSSLExpiry(expiresAt?: string | null): string {
+  if (!expiresAt) return '—'
+  const date = new Date(expiresAt)
+  if (isNaN(date.getTime())) return '—'
+  return date.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+export function formatSSLDaysRemaining(expiresAt?: string | null, daysRemaining?: number | null): string {
+  if (!expiresAt) {
+    if (daysRemaining != null) return `${daysRemaining} days`
+    return '—'
+  }
+  const date = new Date(expiresAt)
+  const diffMs = date.getTime() - Date.now()
+
+  if (diffMs <= 0) {
+    return 'Expired'
+  }
+
+  const hours = Math.floor(diffMs / (1000 * 60 * 60))
+  if (hours < 24) {
+    return hours <= 1 ? 'Expires in 1 hour' : `Expires in ${hours} hours`
+  }
+
+  const days = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+  return days === 1 ? '1 day' : `${days} days`
+}
+

@@ -11,12 +11,15 @@ import {
   Clock3,
   ExternalLink,
   LogOut,
+  Lock,
   Menu,
   Pause,
   Pencil,
   Plus,
   RefreshCw,
   Server,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
   X,
   Zap,
@@ -30,6 +33,7 @@ import {
   getMonitorChecks,
   getMonitorMetrics,
   getMonitors,
+  getMonitorSSL,
   getNotifications,
   markAllNotificationsRead,
   markNotificationRead,
@@ -43,6 +47,8 @@ import {
   type MonitorMetricPoint,
   type MonitorStatus,
   type NotificationItem,
+  type SSLDetails,
+  type SSLStatus,
   type UpdateMonitorPayload,
   type User,
 } from '@/lib/api'
@@ -53,6 +59,8 @@ import {
   formatNextCheck,
   formatRelativeTime,
   formatResponseTime,
+  formatSSLDaysRemaining,
+  formatSSLExpiry,
   formatTimeWithSeconds,
   formatUptime,
 } from '@/lib/format'
@@ -63,6 +71,26 @@ const statusMeta: Record<MonitorStatus, { label: string; className: string }> = 
   down: { label: 'Down', className: 'status-down' },
   paused: { label: 'Paused', className: 'status-paused' },
   unknown: { label: 'Waiting', className: 'status-unknown' },
+}
+
+const sslStatusMeta: Record<SSLStatus, { label: string; className: string }> = {
+  valid: { label: 'Valid', className: 'status-operational' },
+  expiring_soon: { label: 'Expiring Soon', className: 'status-degraded' },
+  expired: { label: 'Expired', className: 'status-down' },
+  invalid: { label: 'Invalid', className: 'status-down' },
+  check_failed: { label: 'Check Failed', className: 'status-degraded' },
+  paused: { label: 'Paused', className: 'status-paused' },
+  unknown: { label: 'Checking certificate...', className: 'status-unknown' },
+}
+
+function SSLStatusBadge({ status }: { status?: SSLStatus }) {
+  const meta = sslStatusMeta[status || 'unknown'] || sslStatusMeta.unknown
+  return (
+    <span className={`status-badge ${meta.className}`}>
+      <span className={`status-dot ${status === 'unknown' ? 'pulse' : ''}`} />
+      {meta.label}
+    </span>
+  )
 }
 
 const intervalOptions: [number, string][] = [
@@ -539,7 +567,11 @@ function useMonitors() {
     }
   }, [])
 
-  const hasUnknown = data.some((m) => m.status === 'unknown')
+  const hasUnknown = data.some(
+    (m) =>
+      m.status === 'unknown' ||
+      (m.ssl_monitoring_enabled && m.ssl_status === 'unknown'),
+  )
 
   // Maintain unknown start time
   useEffect(() => {
@@ -567,7 +599,11 @@ function useMonitors() {
         return
       }
 
-      const currentHasUnknown = dataRef.current.some((m) => m.status === 'unknown')
+      const currentHasUnknown = dataRef.current.some(
+        (m) =>
+          m.status === 'unknown' ||
+          (m.ssl_monitoring_enabled && m.ssl_status === 'unknown'),
+      )
       let interval = 30000 // Normal list polling: 30s
 
       if (currentHasUnknown) {
@@ -691,11 +727,62 @@ function MonitorRow({
   const nextCheck = formatNextCheck(monitor.next_check_at, monitor.is_active)
   const isUnknown = monitor.status === 'unknown'
 
+  let sslBadge = null
+  if (monitor.ssl_monitoring_enabled) {
+    const sslStatus = monitor.ssl_status || 'unknown'
+    if (sslStatus === 'valid') {
+      sslBadge = (
+        <span
+          className="ssl-badge ssl-valid"
+          title={`SSL Valid · Expires ${formatSSLExpiry(monitor.ssl_expires_at)}`}
+        >
+          SSL Valid · {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)}
+        </span>
+      )
+    } else if (sslStatus === 'expiring_soon') {
+      sslBadge = (
+        <span
+          className="ssl-badge ssl-expiring"
+          title={`SSL certificate expiring soon: ${formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)}`}
+        >
+          SSL Expiring · {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)}
+        </span>
+      )
+    } else if (sslStatus === 'expired') {
+      sslBadge = (
+        <span className="ssl-badge ssl-expired" title="SSL certificate has expired">
+          SSL Expired
+        </span>
+      )
+    } else if (sslStatus === 'invalid') {
+      sslBadge = (
+        <span className="ssl-badge ssl-invalid" title={monitor.ssl_error_message || 'SSL certificate is invalid'}>
+          SSL Invalid
+        </span>
+      )
+    } else if (sslStatus === 'check_failed') {
+      sslBadge = (
+        <span className="ssl-badge ssl-expiring" title={monitor.ssl_error_message || 'SSL check failed'}>
+          SSL Check Failed
+        </span>
+      )
+    } else if (sslStatus === 'unknown') {
+      sslBadge = (
+        <span className="ssl-badge ssl-unknown" title="Checking SSL certificate...">
+          SSL Checking...
+        </span>
+      )
+    }
+  }
+
   return (
     <button type="button" className="monitor-row" onClick={onClick}>
       <div className="monitor-name">
         <StatusBadge status={monitor.status} />
-        <strong>{monitor.name}</strong>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <strong>{monitor.name}</strong>
+          {sslBadge}
+        </div>
         <span>{formatHostname(monitor.url)}</span>
       </div>
       <span className="mono status-text-transition">
@@ -979,9 +1066,13 @@ function MonitorForm({
   const [min, setMin] = useState(monitor?.expected_status_min || 200)
   const [max, setMax] = useState(monitor?.expected_status_max || 299)
   const [threshold, setThreshold] = useState(monitor?.degraded_threshold_ms || 1500)
+  const [sslEnabled, setSslEnabled] = useState(monitor?.ssl_monitoring_enabled ?? false)
+  const [sslWarningDays, setSslWarningDays] = useState(monitor?.ssl_warning_days ?? 14)
   const [advanced, setAdvanced] = useState(false)
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const isHttps = /^https:\/\//i.test(url.trim())
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -1026,6 +1117,8 @@ function MonitorForm({
         expected_status_min: min,
         expected_status_max: max,
         degraded_threshold_ms: threshold,
+        ssl_monitoring_enabled: isHttps ? sslEnabled : false,
+        ssl_warning_days: sslWarningDays,
       })
       onClose()
     } catch (e) {
@@ -1098,6 +1191,46 @@ function MonitorForm({
             ))}
           </select>
         </label>
+
+        {/* SSL Certificate Monitoring */}
+        <div className="ssl-form-section">
+          <div className="ssl-toggle-row">
+            <div className="ssl-toggle-label">
+              <strong>Monitor SSL certificate</strong>
+              <small>Track certificate validity and get notified before expiry.</small>
+              {!isHttps && (
+                <span style={{ color: 'var(--amber)', fontSize: 11, marginTop: 4 }}>
+                  SSL monitoring requires an HTTPS URL.
+                </span>
+              )}
+            </div>
+            <label className="ssl-switch" title={!isHttps ? 'Requires HTTPS URL' : undefined}>
+              <input
+                type="checkbox"
+                disabled={submitting || !isHttps}
+                checked={isHttps && sslEnabled}
+                onChange={(e) => setSslEnabled(e.target.checked)}
+              />
+              <span className="ssl-slider" />
+            </label>
+          </div>
+
+          {isHttps && sslEnabled && (
+            <label style={{ marginTop: 14 }}>
+              Expiry warning threshold
+              <select
+                value={sslWarningDays}
+                disabled={submitting}
+                onChange={(e) => setSslWarningDays(Number(e.target.value))}
+              >
+                <option value={30}>30 days</option>
+                <option value={14}>14 days</option>
+                <option value={7}>7 days</option>
+                <option value={3}>3 days</option>
+              </select>
+            </label>
+          )}
+        </div>
 
         <button
           type="button"
@@ -1477,6 +1610,11 @@ function Detail({
   const [incidentsLoading, setIncidentsLoading] = useState(true)
   const [incidentsError, setIncidentsError] = useState('')
 
+  // SSL Certificate details
+  const [sslDetails, setSslDetails] = useState<SSLDetails | null>(null)
+  const [showSslDetails, setShowSslDetails] = useState(false)
+  const [sslLoading, setSslLoading] = useState(false)
+
   // Race condition & timer guards
   const reqSeqRef = useRef(0)
   const isMountedRef = useRef(true)
@@ -1484,8 +1622,13 @@ function Detail({
   const fullTimerRef = useRef<number | null>(null)
   const unknownStartRef = useRef<number | null>(null)
   const prevStatusRef = useRef<MonitorStatus | null>(null)
+  const prevSslStatusRef = useRef<SSLStatus | null>(null)
   const monitorStatusRef = useRef<MonitorStatus | undefined>(undefined)
+  const monitorSslStatusRef = useRef<SSLStatus | undefined>(undefined)
+  const monitorSslEnabledRef = useRef<boolean | undefined>(undefined)
   monitorStatusRef.current = monitor?.status
+  monitorSslStatusRef.current = monitor?.ssl_status
+  monitorSslEnabledRef.current = monitor?.ssl_monitoring_enabled
 
   // Load metrics
   const loadMetrics = useCallback(
@@ -1532,6 +1675,20 @@ function Detail({
     }
   }, [id])
 
+  // Load SSL details
+  const loadSSLDetails = useCallback(async () => {
+    if (!id) return
+    setSslLoading(true)
+    try {
+      const res = await getMonitorSSL(id)
+      if (isMountedRef.current) setSslDetails(res)
+    } catch {
+      // Non-blocking
+    } finally {
+      if (isMountedRef.current) setSslLoading(false)
+    }
+  }, [id])
+
   // Load core monitor details with transition trigger
   const loadMonitor = useCallback(
     async (isPolling = false) => {
@@ -1545,6 +1702,9 @@ function Detail({
         const prev = prevStatusRef.current
         prevStatusRef.current = data.status
 
+        const prevSsl = prevSslStatusRef.current
+        prevSslStatusRef.current = data.ssl_status ?? null
+
         setMonitor(data)
 
         // Status transition detected!
@@ -1555,6 +1715,14 @@ function Detail({
           loadChecks()
           loadIncidents()
         }
+
+        // SSL transition or initial successful load
+        if (
+          data.ssl_monitoring_enabled &&
+          (prevSsl !== data.ssl_status || (data.ssl_status !== 'unknown' && !sslDetails))
+        ) {
+          loadSSLDetails()
+        }
       } catch {
         if (!isMountedRef.current || seq !== reqSeqRef.current) return
         if (!isPolling) {
@@ -1562,7 +1730,7 @@ function Detail({
         }
       }
     },
-    [id, loadMetrics, loadChecks, loadIncidents, range],
+    [id, loadMetrics, loadChecks, loadIncidents, loadSSLDetails, range, sslDetails],
   )
 
   // Polling loop: adaptive status (2s for unknown, 15s for normal), 60s for metrics/checks
@@ -1586,7 +1754,10 @@ function Detail({
         return
       }
 
-      const isUnknown = monitorStatusRef.current === 'unknown'
+      const isSslChecking = Boolean(
+        monitorSslEnabledRef.current && monitorSslStatusRef.current === 'unknown',
+      )
+      const isUnknown = monitorStatusRef.current === 'unknown' || isSslChecking
       let delay = 15000 // Normal detail polling: 15s
 
       if (isUnknown) {
@@ -1594,8 +1765,8 @@ function Detail({
           unknownStartRef.current = Date.now()
         }
         const elapsed = Date.now() - unknownStartRef.current
-        if (elapsed < 40000) {
-          delay = 2000 // Fast polling: 2s for unknown
+        if (elapsed < 45000) {
+          delay = 2000 // Fast polling: 2s for unknown (per Section 30)
         } else {
           delay = 15000 // Timeout: drop back to normal 15s
         }
@@ -1691,6 +1862,7 @@ function Detail({
               ...prev,
               is_active: true,
               status: 'unknown',
+              ssl_status: prev.ssl_monitoring_enabled ? 'unknown' : prev.ssl_status,
               last_checked_at: null,
             }
           : null,
@@ -1698,7 +1870,14 @@ function Detail({
       onShowToast('Monitor resumed')
     } else if (isPausing) {
       setMonitor((prev) =>
-        prev ? { ...prev, is_active: false, status: 'paused' } : null,
+        prev
+          ? {
+              ...prev,
+              is_active: false,
+              status: 'paused',
+              ssl_status: prev.ssl_monitoring_enabled ? 'paused' : prev.ssl_status,
+            }
+          : null,
       )
       onShowToast('Monitor paused')
     }
@@ -1894,6 +2073,166 @@ function Detail({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* SSL Certificate Card */}
+      <div className="ssl-card">
+        <div className="ssl-card-head">
+          <div>
+            <span className="eyebrow">SSL CERTIFICATE</span>
+            <h3>Certificate Validity</h3>
+          </div>
+          {monitor.ssl_monitoring_enabled && (
+            <SSLStatusBadge status={monitor.ssl_status} />
+          )}
+        </div>
+
+        {!monitor.ssl_monitoring_enabled ? (
+          <div style={{ color: 'var(--muted)', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+            <span>SSL certificate monitoring is disabled for this monitor.</span>
+            <button
+              type="button"
+              className="secondary-button"
+              style={{ fontSize: 11, padding: '5px 10px' }}
+              onClick={() => setEditing(true)}
+            >
+              <Lock size={13} />
+              Configure SSL
+            </button>
+          </div>
+        ) : monitor.ssl_status === 'unknown' ? (
+          <div style={{ padding: '8px 0', display: 'flex', alignItems: 'center', gap: 10, color: 'var(--cyan)' }}>
+            <span className="loading-mark" style={{ width: 16, height: 16, borderWidth: 1 }} />
+            <span style={{ font: '12px monospace' }}>Checking certificate...</span>
+          </div>
+        ) : (
+          <>
+            <div className="ssl-grid">
+              <div className="ssl-item">
+                <span>STATUS</span>
+                <strong style={{ color: monitor.ssl_status === 'valid' ? 'var(--green)' : monitor.ssl_status === 'expiring_soon' ? 'var(--amber)' : (monitor.ssl_status === 'expired' || monitor.ssl_status === 'invalid') ? 'var(--red)' : 'var(--text)' }}>
+                  {sslStatusMeta[monitor.ssl_status || 'unknown']?.label || 'Unknown'}
+                </strong>
+              </div>
+              <div className="ssl-item">
+                <span>EXPIRES</span>
+                <strong>{formatSSLExpiry(monitor.ssl_expires_at)}</strong>
+              </div>
+              <div className={`ssl-item ${monitor.ssl_status === 'expiring_soon' ? 'expiring' : monitor.ssl_status === 'expired' ? 'expired' : ''}`}>
+                <span>REMAINING</span>
+                <strong>
+                  {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)}
+                </strong>
+              </div>
+              <div className="ssl-item">
+                <span>ISSUER</span>
+                <strong title={monitor.ssl_issuer || ''}>{monitor.ssl_issuer || '—'}</strong>
+              </div>
+            </div>
+
+            {/* Alert boxes for warnings / errors */}
+            {monitor.ssl_status === 'expiring_soon' && (
+              <div className="ssl-alert-box amber">
+                <ShieldAlert size={16} />
+                <span>
+                  Certificate is expiring soon: {formatSSLDaysRemaining(monitor.ssl_expires_at, monitor.ssl_days_remaining)} remaining (warning threshold: {monitor.ssl_warning_days} days).
+                </span>
+              </div>
+            )}
+
+            {monitor.ssl_status === 'expired' && (
+              <div className="ssl-alert-box red">
+                <ShieldAlert size={16} />
+                <span>
+                  Certificate expired on {formatSSLExpiry(monitor.ssl_expires_at)}. Immediate renewal is required.
+                </span>
+              </div>
+            )}
+
+            {monitor.ssl_status === 'invalid' && (
+              <div className="ssl-alert-box red">
+                <ShieldAlert size={16} />
+                <span>
+                  Certificate validation failed: {monitor.ssl_error_message || 'Untrusted certificate authority or hostname mismatch.'}
+                </span>
+              </div>
+            )}
+
+            {monitor.ssl_status === 'check_failed' && (
+              <div className="ssl-alert-box amber">
+                <CircleAlert size={16} />
+                <span>
+                  SSL check failed: {monitor.ssl_error_message || 'Unable to establish TLS connection.'}
+                </span>
+              </div>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
+              <span className="muted" style={{ font: '10px monospace' }}>
+                Last checked: {formatRelativeTime(monitor.ssl_last_checked_at)}
+              </span>
+              <button
+                type="button"
+                className="ssl-details-toggle"
+                onClick={() => {
+                  if (!showSslDetails && !sslDetails) {
+                    loadSSLDetails()
+                  }
+                  setShowSslDetails(!showSslDetails)
+                }}
+              >
+                <Lock size={12} />
+                {showSslDetails ? 'Hide certificate details' : 'View certificate details'}
+                <ChevronRight size={13} style={{ transform: showSslDetails ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s ease' }} />
+              </button>
+            </div>
+
+            {showSslDetails && (
+              <div className="ssl-expanded-grid">
+                <div className="ssl-detail-row">
+                  <span>SUBJECT</span>
+                  <strong>{sslDetails?.subject || monitor.ssl_subject || formatHostname(monitor.url)}</strong>
+                </div>
+                <div className="ssl-detail-row">
+                  <span>ISSUER</span>
+                  <strong>{sslDetails?.issuer || monitor.ssl_issuer || '—'}</strong>
+                </div>
+                <div className="ssl-detail-row">
+                  <span>HOSTNAME / PORT</span>
+                  <strong>{formatHostname(monitor.url)}:443</strong>
+                </div>
+                <div className="ssl-detail-row">
+                  <span>VALID FROM</span>
+                  <strong>{formatAbsoluteTime(sslDetails?.valid_from || monitor.ssl_valid_from)}</strong>
+                </div>
+                <div className="ssl-detail-row">
+                  <span>VALID UNTIL</span>
+                  <strong>{formatAbsoluteTime(sslDetails?.expires_at || monitor.ssl_expires_at)}</strong>
+                </div>
+                <div className="ssl-detail-row">
+                  <span>SERIAL NUMBER</span>
+                  <strong>{sslDetails?.serial_number || monitor.ssl_serial_number || '—'}</strong>
+                </div>
+                <div className="ssl-detail-row" style={{ gridColumn: 'span 2' }}>
+                  <span>SHA-256 FINGERPRINT</span>
+                  <strong>{sslDetails?.fingerprint_sha256 || monitor.ssl_fingerprint_sha256 || '—'}</strong>
+                </div>
+                {monitor.ssl_last_successful_check_at && (
+                  <div className="ssl-detail-row">
+                    <span>LAST SUCCESSFUL CHECK</span>
+                    <strong>{formatAbsoluteTime(monitor.ssl_last_successful_check_at)}</strong>
+                  </div>
+                )}
+                {monitor.ssl_error_message && (
+                  <div className="ssl-detail-row" style={{ gridColumn: 'span 2' }}>
+                    <span>VALIDATION MESSAGE</span>
+                    <strong style={{ color: 'var(--red)' }}>{monitor.ssl_error_message}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       {/* 01 Performance Summary */}

@@ -83,5 +83,219 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   }
 }
 
+/* ==================================================== */
+/* SSL Monitoring Styles (v0.2)                        */
+/* ==================================================== */
+.ssl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: var(--radius);
+  font: 10px/1.2 monospace;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.ssl-badge.ssl-valid {
+  color: var(--green);
+  background: rgba(74, 222, 128, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+}
+.ssl-badge.ssl-expiring {
+  color: var(--amber);
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+}
+.ssl-badge.ssl-expired,
+.ssl-badge.ssl-invalid {
+  color: var(--red);
+  background: rgba(251, 113, 133, 0.1);
+  border: 1px solid rgba(251, 113, 133, 0.3);
+}
+.ssl-badge.ssl-unknown {
+  color: var(--cyan);
+  background: rgba(103, 232, 249, 0.08);
+  border: 1px solid rgba(103, 232, 249, 0.22);
+}
+.ssl-card {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 22px 20px 18px;
+  margin-top: 24px;
+}
+.ssl-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.ssl-card-head .eyebrow {
+  margin-bottom: 4px;
+  display: block;
+}
+.ssl-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+}
+.ssl-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+}
+.ssl-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ssl-item span {
+  color: var(--muted);
+  font: 10px monospace;
+  letter-spacing: 0.1em;
+}
+.ssl-item strong {
+  font-size: 13px;
+  font-weight: 400;
+}
+.ssl-alert-box {
+  margin-top: 18px;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ssl-alert-box.amber {
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  color: var(--amber);
+}
+.ssl-alert-box.red {
+  background: rgba(251, 113, 133, 0.08);
+  border: 1px solid rgba(251, 113, 133, 0.28);
+  color: var(--red);
+}
+.ssl-details-toggle {
+  background: transparent;
+  border: 0;
+  color: var(--cyan);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 18px;
+  padding: 0;
+  cursor: pointer;
+}
+.ssl-details-toggle:hover {
+  text-decoration: underline;
+}
+.ssl-expanded-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px 24px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  animation: reveal 0.2s ease-out;
+}
+.ssl-detail-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ssl-detail-row span {
+  color: var(--muted);
+  font: 10px monospace;
+}
+.ssl-detail-row strong {
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--text);
+  word-break: break-all;
+  font-weight: 400;
+}
+.ssl-form-section {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+  margin-bottom: 16px;
+}
+.ssl-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.ssl-toggle-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ssl-toggle-label strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.ssl-toggle-label small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ssl-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.ssl-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.ssl-slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #20262b;
+  transition: 0.2s;
+  border-radius: 22px;
+  border: 1px solid var(--line-bright);
+}
+.ssl-slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: var(--muted);
+  transition: 0.2s;
+  border-radius: 50%;
+}
+.ssl-switch input:checked + .ssl-slider {
+  background-color: rgba(103, 232, 249, 0.2);
+  border-color: var(--cyan);
+}
+.ssl-switch input:checked + .ssl-slider:before {
+  transform: translateX(16px);
+  background-color: var(--cyan);
+}
+.ssl-switch input:disabled + .ssl-slider {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@media (max-width: 760px) {
+  .ssl-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ssl-expanded-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+
 

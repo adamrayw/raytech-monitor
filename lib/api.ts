@@ -5,6 +5,15 @@ export type MonitorStatus =
   | 'down'
   | 'paused'
 
+export type SSLStatus =
+  | 'unknown'
+  | 'valid'
+  | 'expiring_soon'
+  | 'expired'
+  | 'invalid'
+  | 'check_failed'
+  | 'paused'
+
 export interface User {
   id?: string
   name?: string
@@ -32,6 +41,20 @@ export interface Monitor {
   last_success_at: string | null
   last_failure_at: string | null
   next_check_at: string | null
+  ssl_monitoring_enabled?: boolean
+  ssl_warning_days?: number
+  ssl_status?: SSLStatus
+  ssl_expires_at?: string | null
+  ssl_days_remaining?: number | null
+  ssl_issuer?: string | null
+  ssl_subject?: string | null
+  ssl_valid_from?: string | null
+  ssl_serial_number?: string | null
+  ssl_fingerprint_sha256?: string | null
+  ssl_last_checked_at?: string | null
+  ssl_last_successful_check_at?: string | null
+  ssl_error_type?: string | null
+  ssl_error_message?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -70,6 +93,8 @@ export interface CreateMonitorPayload {
   expected_status_min: number
   expected_status_max: number
   degraded_threshold_ms: number
+  ssl_monitoring_enabled?: boolean
+  ssl_warning_days?: number
 }
 
 export interface UpdateMonitorPayload {
@@ -81,6 +106,46 @@ export interface UpdateMonitorPayload {
   expected_status_max?: number
   degraded_threshold_ms?: number
   is_active?: boolean
+  ssl_monitoring_enabled?: boolean
+  ssl_warning_days?: number
+}
+
+export interface SSLDetails {
+  monitor_id: number | string
+  enabled: boolean
+  status: SSLStatus
+  hostname: string
+  port: number
+  issuer: string | null
+  subject: string | null
+  valid_from: string | null
+  expires_at: string | null
+  days_remaining: number | null
+  last_checked_at: string | null
+  last_successful_check_at: string | null
+  error_type: string | null
+  error_message: string | null
+  fingerprint_sha256?: string | null
+  serial_number?: string | null
+}
+
+export interface SSLCheckItem {
+  id: number | string
+  checked_at: string
+  status: string
+  issuer: string | null
+  subject: string | null
+  valid_from: string | null
+  expires_at: string | null
+  fingerprint_sha256?: string | null
+  serial_number?: string | null
+  error_type: string | null
+  error_message: string | null
+}
+
+export interface SSLCheckHistoryResponse {
+  items: SSLCheckItem[]
+  count: number
 }
 
 export interface MonitorListResponse {
@@ -373,3 +438,15 @@ export async function markAllNotificationsRead(): Promise<void> {
     method: 'POST',
   })
 }
+
+export async function getMonitorSSL(id: string | number): Promise<SSLDetails> {
+  return apiFetch<SSLDetails>(`/monitors/${id}/ssl`)
+}
+
+export async function getMonitorSSLHistory(
+  id: string | number,
+  limit = 30,
+): Promise<SSLCheckHistoryResponse> {
+  return apiFetch<SSLCheckHistoryResponse>(`/monitors/${id}/ssl/history?limit=${limit}`)
+}
+
