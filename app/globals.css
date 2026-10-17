@@ -554,5 +554,87 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 1px s
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+/* Modal Form Styles for Status Pages & Inputs */
+.modal textarea {
+  width: 100%;
+  padding: 11px 12px;
+  color: var(--text);
+  background: #0b0e10;
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius);
+  font: 13px Arial, sans-serif;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.modal textarea:focus,
+.modal input:focus {
+  outline: none;
+  border-color: var(--cyan);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 18px;
+  text-align: left;
+}
+
+.form-field > label {
+  display: block;
+  color: var(--muted);
+  font: 11px monospace;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  margin: 0 !important;
+}
+
+.monitor-picker-box {
+  max-height: 220px;
+  overflow-y: auto;
+  background: #090d10;
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.monitor-picker-item {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.02);
+  transition: all 0.15s ease;
+}
+
+.monitor-picker-item.selected {
+  background: rgba(0, 240, 255, 0.05);
+  border-color: rgba(0, 240, 255, 0.22);
+}
+
+.monitor-picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  margin: 0 !important;
+  color: var(--text) !important;
+}
+
+.monitor-picker-row input[type="checkbox"] {
+  width: 16px !important;
+  height: 16px !important;
+  accent-color: var(--cyan);
+  cursor: pointer;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+}
+
 
 

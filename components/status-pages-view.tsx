@@ -465,251 +465,251 @@ export default function StatusPagesView({ user, onShowToast }: StatusPagesViewPr
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="modal-backdrop">
-          <div className="modal-panel" style={{ maxWidth: 640 }}>
-            <div className="modal-header">
-              <strong>{editingPageId ? 'Edit Status Page' : 'Create Status Page'}</strong>
-              <button type="button" onClick={() => setModalOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onMouseDown={(e) => e.target === e.currentTarget && !submitting && setModalOpen(false)}
+        >
+          <form
+            className="modal"
+            style={{ maxWidth: 600, width: '100%', boxSizing: 'border-box' }}
+            onSubmit={handleSubmit}
+          >
+            <div className="modal-head">
+              <div>
+                <span className="eyebrow" style={{ color: 'var(--cyan)' }}>
+                  {editingPageId ? 'EDIT STATUS PAGE' : 'NEW STATUS PAGE'}
+                </span>
+                <h3>{editingPageId ? 'Edit status page' : 'Create status page'}</h3>
+              </div>
+              <button
+                type="button"
+                className="icon-button"
+                disabled={submitting}
+                onClick={() => setModalOpen(false)}
+              >
                 <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto', padding: '20px 24px' }}>
-                {formError && (
-                  <div className="error-banner" style={{ marginBottom: 16 }}>
-                    <CircleAlert size={16} />
-                    <span>{formError}</span>
-                  </div>
-                )}
+            {formError && (
+              <div className="error-banner" style={{ marginBottom: 16 }}>
+                <CircleAlert size={16} />
+                <span>{formError}</span>
+              </div>
+            )}
 
-                {/* Name */}
-                <div className="form-group" style={{ marginBottom: 16 }}>
-                  <label>Page Name</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Raytech Cloud Services"
-                    value={formName}
-                    onChange={handleNameChange}
-                  />
+            {/* Name */}
+            <div className="form-field">
+              <label>Page Name</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Raytech Cloud Services"
+                value={formName}
+                disabled={submitting}
+                onChange={handleNameChange}
+              />
+            </div>
+
+            {/* Slug with Live Preview */}
+            <div className="form-field">
+              <label>Public Slug (URL identifier)</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. raytech"
+                value={formSlug}
+                disabled={submitting}
+                onChange={handleSlugChange}
+              />
+              <small style={{ color: 'var(--muted)', display: 'block', marginTop: 3, fontSize: 11 }}>
+                Preview:{' '}
+                <span style={{ color: 'var(--cyan)' }}>
+                  {originUrl}/status/{formSlug || 'your-slug'}
+                </span>
+              </small>
+            </div>
+
+            {/* Description */}
+            <div className="form-field">
+              <label>Description (Optional)</label>
+              <textarea
+                rows={2}
+                placeholder="Brief description displayed under the status page title"
+                value={formDescription}
+                disabled={submitting}
+                onChange={(e) => setFormDescription(e.target.value)}
+              />
+            </div>
+
+            {/* Accent Color */}
+            <div className="form-field">
+              <label>Accent Color</label>
+              <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+                {ACCENT_COLORS.map((c) => (
+                  <button
+                    key={c.hex}
+                    type="button"
+                    title={c.name}
+                    disabled={submitting}
+                    onClick={() => setFormAccent(c.hex)}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: '50%',
+                      backgroundColor: c.hex,
+                      border: formAccent === c.hex ? '2px solid #fff' : '2px solid transparent',
+                      cursor: 'pointer',
+                      display: 'grid',
+                      placeItems: 'center',
+                      padding: 0,
+                    }}
+                  >
+                    {formAccent === c.hex && <Check size={14} color="#000" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Monitors Selection */}
+            <div className="form-field">
+              <label>Select Services to Display ({selectedMonitorIds.size} selected)</label>
+              {monitors.length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--muted)', padding: '8px 0' }}>
+                  No monitors found. Create a monitor first.
                 </div>
-
-                {/* Slug with Live Preview */}
-                <div className="form-group" style={{ marginBottom: 16 }}>
-                  <label>Public Slug (URL identifier)</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. raytech"
-                    value={formSlug}
-                    onChange={handleSlugChange}
-                  />
-                  <small style={{ color: 'var(--muted)', display: 'block', marginTop: 4, fontSize: 11 }}>
-                    Preview:{' '}
-                    <span style={{ color: 'var(--cyan)' }}>
-                      {originUrl}/status/{formSlug || 'your-slug'}
-                    </span>
-                  </small>
-                </div>
-
-                {/* Description */}
-                <div className="form-group" style={{ marginBottom: 16 }}>
-                  <label>Description (Optional)</label>
-                  <textarea
-                    rows={2}
-                    placeholder="Brief description displayed under the status page title"
-                    value={formDescription}
-                    onChange={(e) => setFormDescription(e.target.value)}
-                  />
-                </div>
-
-                {/* Accent Color */}
-                <div className="form-group" style={{ marginBottom: 20 }}>
-                  <label>Accent Color</label>
-                  <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
-                    {ACCENT_COLORS.map((c) => (
-                      <button
-                        key={c.hex}
-                        type="button"
-                        title={c.name}
-                        onClick={() => setFormAccent(c.hex)}
-                        style={{
-                          width: 28,
-                          height: 28,
-                          borderRadius: '50%',
-                          backgroundColor: c.hex,
-                          border: formAccent === c.hex ? '2px solid #fff' : '2px solid transparent',
-                          cursor: 'pointer',
-                          display: 'grid',
-                          placeItems: 'center',
-                          padding: 0,
-                        }}
+              ) : (
+                <div className="monitor-picker-box">
+                  {monitors.map((m) => {
+                    const isSelected = selectedMonitorIds.has(m.id as number)
+                    return (
+                      <div
+                        key={m.id}
+                        className={`monitor-picker-item ${isSelected ? 'selected' : ''}`}
                       >
-                        {formAccent === c.hex && <Check size={14} color="#000" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Monitors Selection */}
-                <div className="form-group" style={{ marginBottom: 20 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                    <label style={{ margin: 0 }}>Select Services to Display ({selectedMonitorIds.size} selected)</label>
-                  </div>
-
-                  {monitors.length === 0 ? (
-                    <div style={{ fontSize: 12, color: 'var(--muted)', padding: '12px 0' }}>
-                      No monitors found. Create a monitor first.
-                    </div>
-                  ) : (
-                    <div
-                      style={{
-                        maxHeight: 220,
-                        overflowY: 'auto',
-                        background: 'rgba(0,0,0,0.2)',
-                        border: '1px solid var(--border)',
-                        borderRadius: 'var(--radius)',
-                        padding: '6px',
-                      }}
-                    >
-                      {monitors.map((m) => {
-                        const isSelected = selectedMonitorIds.has(m.id as number)
-                        return (
-                          <div
-                            key={m.id}
-                            style={{
-                              padding: '8px 10px',
-                              borderRadius: 4,
-                              background: isSelected ? 'rgba(0, 240, 255, 0.05)' : 'transparent',
-                              marginBottom: 4,
-                            }}
-                          >
-                            <label
+                        <div
+                          className="monitor-picker-row"
+                          onClick={() => toggleMonitorSelect(m.id as number)}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              disabled={submitting}
+                              onChange={() => toggleMonitorSelect(m.id as number)}
+                              onClick={(e) => e.stopPropagation()}
+                            />
+                            <strong style={{ fontSize: 13, color: 'var(--text)' }}>
+                              {m.name}
+                            </strong>
+                            <span
                               style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                cursor: 'pointer',
-                                fontSize: 13,
+                                fontSize: 10,
+                                color: 'var(--muted)',
+                                background: '#15171a',
+                                border: '1px solid #262930',
+                                padding: '1px 5px',
+                                borderRadius: 3,
+                                textTransform: 'uppercase',
                               }}
                             >
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <input
-                                  type="checkbox"
-                                  checked={isSelected}
-                                  onChange={() => toggleMonitorSelect(m.id as number)}
-                                />
-                                <strong>{m.name}</strong>
-                                <span
-                                  style={{
-                                    fontSize: 10,
-                                    color: 'var(--muted)',
-                                    background: '#15171a',
-                                    border: '1px solid #262930',
-                                    padding: '1px 5px',
-                                    borderRadius: 3,
-                                    textTransform: 'uppercase',
-                                  }}
-                                >
-                                  {m.type || 'http'}
-                                </span>
-                              </div>
-
-                              <span
-                                className={`status-badge status-${m.status}`}
-                                style={{ fontSize: 10, padding: '2px 6px' }}
-                              >
-                                {m.status}
-                              </span>
-                            </label>
-
-                            {isSelected && (
-                              <div style={{ paddingLeft: 24, marginTop: 6 }}>
-                                <input
-                                  type="text"
-                                  placeholder="Custom public display name (optional)"
-                                  style={{ fontSize: 12, padding: '4px 8px' }}
-                                  value={customNames[m.id as number] || ''}
-                                  onChange={(e) =>
-                                    setCustomNames({
-                                      ...customNames,
-                                      [m.id as number]: e.target.value,
-                                    })
-                                  }
-                                />
-                              </div>
-                            )}
+                              {m.type || 'http'}
+                            </span>
                           </div>
-                        )
-                      })}
-                    </div>
-                  )}
-                </div>
 
-                {/* Incident History Toggle */}
-                <div
-                  className="settings-item-card"
-                  style={{ marginBottom: 12 }}
-                >
-                  <div className="ssl-toggle-label">
-                    <strong>Show incident history</strong>
-                    <small>Display sanitized recent service disruptions publicly</small>
-                  </div>
-                  <label className="ssl-switch" aria-label="Toggle incident history">
-                    <input
-                      type="checkbox"
-                      checked={formIncidents}
-                      onChange={(e) => setFormIncidents(e.target.checked)}
-                    />
-                    <span className="ssl-slider" />
-                  </label>
-                </div>
+                          <span
+                            className={`status-badge status-${m.status}`}
+                            style={{ fontSize: 10, padding: '2px 6px' }}
+                          >
+                            {m.status}
+                          </span>
+                        </div>
 
-                {/* Publish Toggle */}
-                <div className="settings-item-card">
-                  <div className="ssl-toggle-label">
-                    <strong>Publish immediately</strong>
-                    <small>Make this status page publicly accessible right away</small>
-                  </div>
-                  <label className="ssl-switch" aria-label="Toggle publish status">
-                    <input
-                      type="checkbox"
-                      checked={formPublished}
-                      onChange={(e) => setFormPublished(e.target.checked)}
-                    />
-                    <span className="ssl-slider" />
-                  </label>
+                        {isSelected && (
+                          <div style={{ paddingLeft: 26, marginTop: 8 }}>
+                            <input
+                              type="text"
+                              placeholder="Custom public display name (optional)"
+                              style={{ fontSize: 12, padding: '6px 10px', height: 32 }}
+                              value={customNames[m.id as number] || ''}
+                              disabled={submitting}
+                              onChange={(e) =>
+                                setCustomNames({
+                                  ...customNames,
+                                  [m.id as number]: e.target.value,
+                                })
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
+              )}
+            </div>
+
+            {/* Incident History Toggle */}
+            <div className="settings-item-card" style={{ marginBottom: 12 }}>
+              <div className="ssl-toggle-label">
+                <strong>Show incident history</strong>
+                <small>Display sanitized recent service disruptions publicly</small>
               </div>
-
-              <div className="modal-footer" style={{ padding: '16px 24px', display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setModalOpen(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="primary-button"
+              <label className="ssl-switch" aria-label="Toggle incident history" style={{ margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={formIncidents}
                   disabled={submitting}
-                >
-                  {submitting ? (
-                    <>
-                      <RefreshCw size={14} className="spin" />
-                      Saving...
-                    </>
-                  ) : editingPageId ? (
-                    'Save Changes'
-                  ) : (
-                    'Create Page'
-                  )}
-                </button>
+                  onChange={(e) => setFormIncidents(e.target.checked)}
+                />
+                <span className="ssl-slider" />
+              </label>
+            </div>
+
+            {/* Publish Toggle */}
+            <div className="settings-item-card" style={{ marginBottom: 20 }}>
+              <div className="ssl-toggle-label">
+                <strong>Publish immediately</strong>
+                <small>Make this status page publicly accessible right away</small>
               </div>
-            </form>
-          </div>
+              <label className="ssl-switch" aria-label="Toggle publish status" style={{ margin: 0 }}>
+                <input
+                  type="checkbox"
+                  checked={formPublished}
+                  disabled={submitting}
+                  onChange={(e) => setFormPublished(e.target.checked)}
+                />
+                <span className="ssl-slider" />
+              </label>
+            </div>
+
+            <div className="modal-foot">
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={submitting}
+                onClick={() => setModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw size={14} className="spin" />
+                    Saving...
+                  </>
+                ) : editingPageId ? (
+                  'Save Changes'
+                ) : (
+                  'Create Page'
+                )}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
