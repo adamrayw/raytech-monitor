@@ -62,7 +62,7 @@ const statusMeta: Record<MonitorStatus, { label: string; className: string }> = 
   degraded: { label: 'Degraded', className: 'status-degraded' },
   down: { label: 'Down', className: 'status-down' },
   paused: { label: 'Paused', className: 'status-paused' },
-  unknown: { label: 'Unknown', className: 'status-unknown' },
+  unknown: { label: 'Waiting', className: 'status-unknown' },
 }
 
 const intervalOptions: [number, string][] = [
@@ -504,44 +504,153 @@ function NotificationPanel({
   )
 }
 
-function useMonitors(pollIntervalMs = 45000) {
+function useMonitors() {
   const [data, setData] = useState<Monitor[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const reqSeqRef = useRef(0)
+  const isMountedRef = useRef(true)
+  const timerRef = useRef<number | null>(null)
+  const unknownStartedAtRef = useRef<number | null>(null)
+  const dataRef = useRef<Monitor[]>(data)
+  dataRef.current = data
+
   const load = useCallback(async (isPolling = false) => {
+    if (!isMountedRef.current) return
     if (!isPolling) setLoading(true)
+    const seq = ++reqSeqRef.current
+
     try {
       const response = await getMonitors()
+      if (!isMountedRef.current || seq !== reqSeqRef.current) return
       setData(response.items || [])
       setError('')
     } catch {
+      if (!isMountedRef.current || seq !== reqSeqRef.current) return
+      // Network frontend failure should not mark monitor Down or wipe data
       if (!isPolling) {
         setError('Unable to reach Raytech Monitor API.')
       }
     } finally {
-      if (!isPolling) setLoading(false)
+      if (isMountedRef.current && seq === reqSeqRef.current && !isPolling) {
+        setLoading(false)
+      }
     }
   }, [])
 
-  useEffect(() => {
-    load()
-    const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        load(true)
-      }
-    }, pollIntervalMs)
+  const hasUnknown = data.some((m) => m.status === 'unknown')
 
-    const onFocus = () => load(true)
+  // Maintain unknown start time
+  useEffect(() => {
+    if (hasUnknown) {
+      if (unknownStartedAtRef.current === null) {
+        unknownStartedAtRef.current = Date.now()
+      }
+    } else {
+      unknownStartedAtRef.current = null
+    }
+  }, [hasUnknown])
+
+  // Adaptive scheduling loop
+  useEffect(() => {
+    isMountedRef.current = true
+
+    const scheduleNext = () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+
+      if (!isMountedRef.current) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return
+      }
+
+      const currentHasUnknown = dataRef.current.some((m) => m.status === 'unknown')
+      let interval = 30000 // Normal list polling: 30s
+
+      if (currentHasUnknown) {
+        const elapsed = unknownStartedAtRef.current
+          ? Date.now() - unknownStartedAtRef.current
+          : 0
+
+        // Unknown fast polling: 3.5s up to 40 seconds
+        if (elapsed < 40000) {
+          interval = 3500
+        } else {
+          // Timeout reached, drop back to normal 30s
+          interval = 30000
+        }
+      }
+
+      timerRef.current = window.setTimeout(async () => {
+        if (!isMountedRef.current) return
+        await load(true)
+        scheduleNext()
+      }, interval)
+    }
+
+    scheduleNext()
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        load(true)
+        scheduleNext()
+      } else {
+        if (timerRef.current !== null) {
+          window.clearTimeout(timerRef.current)
+          timerRef.current = null
+        }
+      }
+    }
+
+    const onFocus = () => {
+      load(true)
+      scheduleNext()
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
     window.addEventListener('focus', onFocus)
 
     return () => {
-      clearInterval(timer)
+      isMountedRef.current = false
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+      }
+      document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('focus', onFocus)
     }
-  }, [load, pollIntervalMs])
+  }, [load, hasUnknown])
 
-  return { data, loading, error, load, setData }
+  // Initial load on mount
+  useEffect(() => {
+    load(false)
+  }, [load])
+
+  const addOptimisticMonitor = useCallback((newMonitor: Monitor) => {
+    unknownStartedAtRef.current = Date.now()
+    setData((prev) => [newMonitor, ...prev.filter((m) => m.id !== newMonitor.id)])
+  }, [])
+
+  const updateOptimisticMonitor = useCallback(
+    (id: string | number, patch: Partial<Monitor>) => {
+      setData((prev) =>
+        prev.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      )
+    },
+    [],
+  )
+
+  return {
+    data,
+    loading,
+    error,
+    load,
+    setData,
+    addOptimisticMonitor,
+    updateOptimisticMonitor,
+  }
 }
 
 function Summary({ monitors }: { monitors: Monitor[] }) {
@@ -580,6 +689,7 @@ function MonitorRow({
   onClick: () => void
 }) {
   const nextCheck = formatNextCheck(monitor.next_check_at, monitor.is_active)
+  const isUnknown = monitor.status === 'unknown'
 
   return (
     <button type="button" className="monitor-row" onClick={onClick}>
@@ -588,10 +698,19 @@ function MonitorRow({
         <strong>{monitor.name}</strong>
         <span>{formatHostname(monitor.url)}</span>
       </div>
-      <span className="mono">{monitor.last_http_status ?? '—'}</span>
-      <span className="mono">{formatResponseTime(monitor.last_response_ms)}</span>
-      <span className="muted" title={nextCheck.tooltip}>
-        {monitor.status === 'unknown'
+      <span className="mono status-text-transition">
+        {monitor.last_http_status ?? '—'}
+      </span>
+      <span className="mono status-text-transition">
+        {formatResponseTime(monitor.last_response_ms)}
+      </span>
+      <span
+        className={`muted status-text-transition ${
+          isUnknown ? 'status-text-waiting' : ''
+        }`}
+        title={nextCheck.tooltip}
+      >
+        {isUnknown
           ? 'Waiting for first check'
           : formatRelativeTime(monitor.last_checked_at)}
       </span>
@@ -607,21 +726,30 @@ function Overview({
   router: ReturnType<typeof useRouter>
   onShowToast: (msg: string) => void
 }) {
-  const { data, loading, error, load } = useMonitors(45000)
+  const { data, loading, error, load, addOptimisticMonitor } = useMonitors()
   const [modal, setModal] = useState(false)
 
   const state = data.some((m) => m.status === 'down')
     ? 'Service disruption detected'
     : data.some((m) => m.status === 'degraded')
       ? 'Some services are degraded'
-      : 'All systems operational'
+      : data.some((m) => m.status === 'unknown') && data.every((m) => m.status === 'unknown')
+        ? 'Waiting for initial checks'
+        : 'All systems operational'
 
   const handleCreate = async (
     payload: CreateMonitorPayload | UpdateMonitorPayload,
   ) => {
-    await createMonitor(payload as CreateMonitorPayload)
+    const created = await createMonitor(payload as CreateMonitorPayload)
     setModal(false)
-    await load()
+    addOptimisticMonitor({
+      ...created,
+      status: created.status || 'unknown',
+      last_http_status: created.last_http_status ?? null,
+      last_response_ms: created.last_response_ms ?? null,
+      last_checked_at: created.last_checked_at ?? null,
+      next_check_at: created.next_check_at ?? null,
+    })
     onShowToast('Monitor created')
   }
 
@@ -657,7 +785,9 @@ function Overview({
                     ? 'down'
                     : state.includes('degraded')
                       ? 'degraded'
-                      : ''
+                      : data.some((m) => m.status === 'unknown') && data.every((m) => m.status === 'unknown')
+                        ? 'unknown'
+                        : ''
                 }`}
               />
               <span>{state}</span>
@@ -716,7 +846,14 @@ function Monitors({
   router: ReturnType<typeof useRouter>
   onShowToast: (msg: string) => void
 }) {
-  const { data, loading, error, load } = useMonitors(45000)
+  const {
+    data,
+    loading,
+    error,
+    load,
+    addOptimisticMonitor,
+    updateOptimisticMonitor,
+  } = useMonitors()
   const [modal, setModal] = useState(false)
   const [editing, setEditing] = useState<Monitor | null>(null)
 
@@ -731,15 +868,23 @@ function Monitors({
 
   const save = async (payload: CreateMonitorPayload | UpdateMonitorPayload) => {
     if (editing) {
-      await updateMonitor(editing.id, payload)
+      const updated = await updateMonitor(editing.id, payload)
+      updateOptimisticMonitor(editing.id, updated)
       onShowToast('Monitor updated')
     } else {
-      await createMonitor(payload as CreateMonitorPayload)
+      const created = await createMonitor(payload as CreateMonitorPayload)
+      addOptimisticMonitor({
+        ...created,
+        status: created.status || 'unknown',
+        last_http_status: created.last_http_status ?? null,
+        last_response_ms: created.last_response_ms ?? null,
+        last_checked_at: created.last_checked_at ?? null,
+        next_check_at: created.next_check_at ?? null,
+      })
       onShowToast('Monitor created')
     }
     setModal(false)
     setEditing(null)
-    await load()
   }
 
   return (
@@ -1332,18 +1477,15 @@ function Detail({
   const [incidentsLoading, setIncidentsLoading] = useState(true)
   const [incidentsError, setIncidentsError] = useState('')
 
-  // Load core monitor details
-  const loadMonitor = useCallback(async (isPolling = false) => {
-    if (!isPolling) setError('')
-    try {
-      const data = await getMonitor(id)
-      setMonitor(data)
-    } catch {
-      if (!isPolling) {
-        setError('Unable to reach Raytech Monitor API.')
-      }
-    }
-  }, [id])
+  // Race condition & timer guards
+  const reqSeqRef = useRef(0)
+  const isMountedRef = useRef(true)
+  const pollTimerRef = useRef<number | null>(null)
+  const fullTimerRef = useRef<number | null>(null)
+  const unknownStartRef = useRef<number | null>(null)
+  const prevStatusRef = useRef<MonitorStatus | null>(null)
+  const monitorStatusRef = useRef<MonitorStatus | undefined>(undefined)
+  monitorStatusRef.current = monitor?.status
 
   // Load metrics
   const loadMetrics = useCallback(
@@ -1352,11 +1494,11 @@ function Detail({
       setMetricsError('')
       try {
         const res = await getMonitorMetrics(id, targetRange)
-        setMetrics(res)
+        if (isMountedRef.current) setMetrics(res)
       } catch {
-        setMetricsError('Unable to load performance metrics.')
+        if (isMountedRef.current) setMetricsError('Unable to load performance metrics.')
       } finally {
-        setMetricsLoading(false)
+        if (isMountedRef.current) setMetricsLoading(false)
       }
     },
     [id, range],
@@ -1368,11 +1510,11 @@ function Detail({
     setChecksError('')
     try {
       const res = await getMonitorChecks(id, 30)
-      setChecks(res.items || [])
+      if (isMountedRef.current) setChecks(res.items || [])
     } catch {
-      setChecksError('Unable to load recent checks.')
+      if (isMountedRef.current) setChecksError('Unable to load recent checks.')
     } finally {
-      setChecksLoading(false)
+      if (isMountedRef.current) setChecksLoading(false)
     }
   }, [id])
 
@@ -1382,52 +1524,142 @@ function Detail({
     setIncidentsError('')
     try {
       const res = await getIncidents({ monitorId: id, limit: 10 })
-      setIncidents(res.items || [])
+      if (isMountedRef.current) setIncidents(res.items || [])
     } catch {
-      setIncidentsError('Unable to load incident history.')
+      if (isMountedRef.current) setIncidentsError('Unable to load incident history.')
     } finally {
-      setIncidentsLoading(false)
+      if (isMountedRef.current) setIncidentsLoading(false)
     }
   }, [id])
 
-  // Initial mount load
+  // Load core monitor details with transition trigger
+  const loadMonitor = useCallback(
+    async (isPolling = false) => {
+      if (!isPolling) setError('')
+      const seq = ++reqSeqRef.current
+
+      try {
+        const data = await getMonitor(id)
+        if (!isMountedRef.current || seq !== reqSeqRef.current) return
+
+        const prev = prevStatusRef.current
+        prevStatusRef.current = data.status
+
+        setMonitor(data)
+
+        // Status transition detected!
+        // 1. Unknown -> operational/degraded/down (first check completed)
+        // 2. Active status change (e.g. operational <-> down)
+        if (prev !== null && prev !== data.status) {
+          loadMetrics(range)
+          loadChecks()
+          loadIncidents()
+        }
+      } catch {
+        if (!isMountedRef.current || seq !== reqSeqRef.current) return
+        if (!isPolling) {
+          setError('Unable to reach Raytech Monitor API.')
+        }
+      }
+    },
+    [id, loadMetrics, loadChecks, loadIncidents, range],
+  )
+
+  // Polling loop: adaptive status (2s for unknown, 15s for normal), 60s for metrics/checks
   useEffect(() => {
-    loadMonitor()
+    isMountedRef.current = true
+
+    // Initial mount load
+    loadMonitor(false)
     loadMetrics(range)
     loadChecks()
     loadIncidents()
-  }, [loadMonitor, loadMetrics, loadChecks, loadIncidents, range])
 
-  // Polling: monitor status every 30s, metrics & checks & incidents every 60s
-  useEffect(() => {
-    const statusTimer = window.setInterval(() => {
-      if (!document.hidden) {
-        loadMonitor(true)
+    const scheduleNextStatus = () => {
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current)
+        pollTimerRef.current = null
       }
-    }, 30000)
 
+      if (!isMountedRef.current) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return
+      }
+
+      const isUnknown = monitorStatusRef.current === 'unknown'
+      let delay = 15000 // Normal detail polling: 15s
+
+      if (isUnknown) {
+        if (unknownStartRef.current === null) {
+          unknownStartRef.current = Date.now()
+        }
+        const elapsed = Date.now() - unknownStartRef.current
+        if (elapsed < 40000) {
+          delay = 2000 // Fast polling: 2s for unknown
+        } else {
+          delay = 15000 // Timeout: drop back to normal 15s
+        }
+      } else {
+        unknownStartRef.current = null
+      }
+
+      pollTimerRef.current = window.setTimeout(async () => {
+        if (!isMountedRef.current) return
+        await loadMonitor(true)
+        scheduleNextStatus()
+      }, delay)
+    }
+
+    scheduleNextStatus()
+
+    // Background interval: 60s for metrics, checks, incidents
     const fullTimer = window.setInterval(() => {
-      if (!document.hidden) {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'hidden') {
         loadMetrics(range)
         loadChecks()
         loadIncidents()
       }
     }, 60000)
+    fullTimerRef.current = fullTimer
 
-    const onFocus = () => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadMonitor(true)
+        loadMetrics(range)
+        loadChecks()
+        loadIncidents()
+        scheduleNextStatus()
+      } else {
+        if (pollTimerRef.current !== null) {
+          window.clearTimeout(pollTimerRef.current)
+          pollTimerRef.current = null
+        }
+      }
+    }
+
+    const handleFocus = () => {
       loadMonitor(true)
       loadMetrics(range)
       loadChecks()
       loadIncidents()
+      scheduleNextStatus()
     }
-    window.addEventListener('focus', onFocus)
+
+    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('focus', handleFocus)
 
     return () => {
-      clearInterval(statusTimer)
-      clearInterval(fullTimer)
-      window.removeEventListener('focus', onFocus)
+      isMountedRef.current = false
+      if (pollTimerRef.current !== null) {
+        window.clearTimeout(pollTimerRef.current)
+      }
+      if (fullTimerRef.current !== null) {
+        window.clearInterval(fullTimerRef.current)
+      }
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('focus', handleFocus)
     }
-  }, [loadMonitor, loadMetrics, loadChecks, loadIncidents, range])
+  }, [id, loadMonitor, loadMetrics, loadChecks, loadIncidents, range, monitor?.status === 'unknown'])
 
   if (error) {
     return (
@@ -1447,18 +1679,55 @@ function Detail({
 
   const patch = async (payload: UpdateMonitorPayload) => {
     setUpdatingStatus(true)
+    const isResuming = payload.is_active === true
+    const isPausing = payload.is_active === false
+
+    if (isResuming) {
+      // Optimistic update for resume
+      unknownStartRef.current = Date.now()
+      setMonitor((prev) =>
+        prev
+          ? {
+              ...prev,
+              is_active: true,
+              status: 'unknown',
+              last_checked_at: null,
+            }
+          : null,
+      )
+      onShowToast('Monitor resumed')
+    } else if (isPausing) {
+      setMonitor((prev) =>
+        prev ? { ...prev, is_active: false, status: 'paused' } : null,
+      )
+      onShowToast('Monitor paused')
+    }
+
     try {
       const updated = await updateMonitor(id, payload)
-      setMonitor(updated)
-      if (typeof payload.is_active === 'boolean') {
-        onShowToast(payload.is_active ? 'Monitor resumed' : 'Monitor paused')
-      } else {
-        onShowToast('Monitor updated')
+      if (isMountedRef.current) {
+        setMonitor((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...updated,
+                // If resuming, keep status as unknown if worker has not evaluated yet
+                status: isResuming ? (updated.status || 'unknown') : updated.status,
+              }
+            : null,
+        )
+        if (!isResuming && !isPausing) {
+          onShowToast('Monitor updated')
+        }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update monitor.')
+      if (isMountedRef.current) {
+        setError(e instanceof Error ? e.message : 'Failed to update monitor.')
+      }
     } finally {
-      setUpdatingStatus(false)
+      if (isMountedRef.current) {
+        setUpdatingStatus(false)
+      }
     }
   }
 
@@ -1554,24 +1823,34 @@ function Detail({
                   ? 'down'
                   : monitor.status === 'degraded'
                     ? 'degraded'
-                    : ''
+                    : monitor.status === 'unknown'
+                      ? 'unknown'
+                      : ''
               }`}
             />
-            {statusMeta[monitor.status]?.label || 'Unknown'}
+            <span className="status-text-transition">
+              {monitor.status === 'unknown'
+                ? 'Waiting for first check'
+                : statusMeta[monitor.status]?.label || 'Unknown'}
+            </span>
           </strong>
 
           <div className="snapshot-grid">
             <div>
               <span>HTTP status</span>
-              <strong>{monitor.last_http_status ?? '—'}</strong>
+              <strong className="status-text-transition">
+                {monitor.last_http_status ?? '—'}
+              </strong>
             </div>
             <div>
               <span>Response time</span>
-              <strong>{formatResponseTime(monitor.last_response_ms)}</strong>
+              <strong className="status-text-transition">
+                {formatResponseTime(monitor.last_response_ms)}
+              </strong>
             </div>
             <div>
               <span>Last checked</span>
-              <strong>
+              <strong className="status-text-transition">
                 {monitor.status === 'unknown'
                   ? 'Waiting for first check'
                   : formatRelativeTime(monitor.last_checked_at)}
@@ -1579,7 +1858,11 @@ function Detail({
             </div>
             <div>
               <span>Next check</span>
-              <strong title={nextCheck.tooltip}>{nextCheck.label}</strong>
+              <strong className="status-text-transition" title={nextCheck.tooltip}>
+                {monitor.status === 'unknown'
+                  ? 'Waiting for first check'
+                  : nextCheck.label}
+              </strong>
             </div>
           </div>
         </div>
