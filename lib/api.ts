@@ -13,8 +13,8 @@ export interface User {
 }
 
 export interface Monitor {
-  id: string
-  type: string
+  id: string | number
+  type?: string
   name: string
   url: string
   interval_seconds: number
@@ -24,21 +24,21 @@ export interface Monitor {
   degraded_threshold_ms: number
   status: MonitorStatus
   is_active: boolean
-  consecutive_failures: number
-  consecutive_successes: number
+  consecutive_failures?: number
+  consecutive_successes?: number
   last_response_ms: number | null
   last_http_status: number | null
   last_checked_at: string | null
   last_success_at: string | null
   last_failure_at: string | null
   next_check_at: string | null
-  created_at: string
-  updated_at: string
+  created_at?: string
+  updated_at?: string
 }
 
 export interface Incident {
-  id: string
-  monitor_id: string
+  id: string | number
+  monitor_id: string | number
   monitor_name: string
   monitor_url: string
   status: 'open' | 'resolved' | string
@@ -48,13 +48,13 @@ export interface Incident {
   started_at: string
   resolved_at: string | null
   duration_seconds: number | null
-  created_at: string
-  updated_at: string
+  created_at?: string
+  updated_at?: string
 }
 
 export interface NotificationItem {
-  id: string
-  monitor_id?: string | null
+  id: string | number
+  monitor_id?: string | number | null
   event_type: string
   title: string
   message: string
@@ -110,6 +110,17 @@ export const API_BASE_URL = (
   rawBaseUrl || 'https://api.monitor.raytech.cloud'
 ).replace(/\/+$/, '')
 
+export function getApiBaseUrl(): string {
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1')
+  ) {
+    return '/api/proxy'
+  }
+  return API_BASE_URL
+}
+
 export const apiBaseUrl = API_BASE_URL
 
 export class ApiError extends Error {
@@ -128,7 +139,9 @@ export async function apiFetch<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
+  const base = getApiBaseUrl()
+  const cleanPath = path.startsWith('/') ? path : `/${path}`
+  const url = path.startsWith('http') ? path : `${base}${cleanPath}`
 
   let response: Response
   try {
@@ -201,7 +214,7 @@ export async function getMonitors(): Promise<MonitorListResponse> {
   }
 }
 
-export async function getMonitor(id: string): Promise<Monitor> {
+export async function getMonitor(id: string | number): Promise<Monitor> {
   return apiFetch<Monitor>(`/monitors/${id}`)
 }
 
@@ -215,7 +228,7 @@ export async function createMonitor(
 }
 
 export async function updateMonitor(
-  id: string,
+  id: string | number,
   payload: UpdateMonitorPayload,
 ): Promise<Monitor> {
   return apiFetch<Monitor>(`/monitors/${id}`, {
@@ -224,7 +237,7 @@ export async function updateMonitor(
   })
 }
 
-export async function deleteMonitor(id: string): Promise<void> {
+export async function deleteMonitor(id: string | number): Promise<void> {
   return apiFetch<void>(`/monitors/${id}`, {
     method: 'DELETE',
   })
@@ -243,7 +256,7 @@ export async function getIncidents(limit = 50): Promise<IncidentListResponse> {
   }
 }
 
-export async function getIncident(id: string): Promise<Incident> {
+export async function getIncident(id: string | number): Promise<Incident> {
   return apiFetch<Incident>(`/incidents/${id}`)
 }
 
@@ -268,7 +281,7 @@ export async function getNotifications(
   }
 }
 
-export async function markNotificationRead(id: string): Promise<void> {
+export async function markNotificationRead(id: string | number): Promise<void> {
   return apiFetch<void>(`/notifications/${id}/read`, {
     method: 'POST',
   })

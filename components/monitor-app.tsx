@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import {
   apiBaseUrl,
+  getApiBaseUrl,
   createMonitor,
   deleteMonitor,
   getIncidents,
@@ -157,7 +158,7 @@ export default function MonitorApp({
   const [noticeToast, setNoticeToast] = useState<NotificationItem | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
-  const knownNoticeIdsRef = useRef<Set<string>>(new Set())
+  const knownNoticeIdsRef = useRef<Set<string | number>>(new Set())
   const isInitialNoticeFetchRef = useRef(true)
 
   const showToast = useCallback((msg: string) => {
@@ -1082,7 +1083,7 @@ function Detail({
 
       <div className="detail-head">
         <div>
-          <span className="eyebrow">MONITOR / {monitor.id.slice(0, 8)}</span>
+          <span className="eyebrow">MONITOR / {String(monitor.id).slice(0, 8)}</span>
           <h2>{monitor.name}</h2>
           <a href={monitor.url} target="_blank" rel="noreferrer">
             {monitor.url}
@@ -1347,7 +1348,7 @@ function Incidents() {
 
 export function LoginScreen() {
   const login = () => {
-    window.location.href = `${apiBaseUrl}/auth/google/login`
+    window.location.href = `${getApiBaseUrl()}/auth/google/login`
   }
 
   return (
