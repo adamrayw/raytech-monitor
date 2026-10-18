@@ -17,6 +17,7 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [hasOverLimit, setHasOverLimit] = useState(false)
+  const [restrictedTotal, setRestrictedTotal] = useState(0)
 
   const loadUsage = async () => {
     setLoading(true)
@@ -29,7 +30,13 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
         usageRes.heartbeat_monitors.over_limit ||
         usageRes.status_pages.over_limit
 
-      setHasOverLimit(isOver)
+      const totalRestricted =
+        (usageRes.http_monitors.restricted_count || 0) +
+        (usageRes.heartbeat_monitors.restricted_count || 0) +
+        (usageRes.status_pages.restricted_count || 0)
+
+      setHasOverLimit(isOver && totalRestricted === 0)
+      setRestrictedTotal(totalRestricted)
 
       setUsage({
         httpMonitors: {
@@ -37,18 +44,24 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
           limit: usageRes.http_monitors.limit,
           label: 'HTTP Monitors',
           unit: 'monitors',
+          activeCount: usageRes.http_monitors.active_count,
+          restrictedCount: usageRes.http_monitors.restricted_count,
         },
         heartbeatMonitors: {
           used: usageRes.heartbeat_monitors.used,
           limit: usageRes.heartbeat_monitors.limit,
           label: 'Heartbeat Monitors',
           unit: 'monitors',
+          activeCount: usageRes.heartbeat_monitors.active_count,
+          restrictedCount: usageRes.heartbeat_monitors.restricted_count,
         },
         statusPages: {
           used: usageRes.status_pages.used,
           limit: usageRes.status_pages.limit,
           label: 'Public Status Pages',
           unit: 'pages',
+          activeCount: usageRes.status_pages.active_count,
+          restrictedCount: usageRes.status_pages.restricted_count,
         },
         isRealData: true,
       })
@@ -111,6 +124,18 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
         </div>
       </div>
 
+      {restrictedTotal > 0 && (
+        <div className="mb-5 flex items-start gap-2.5 p-3 rounded-[var(--radius)] border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
+          <AlertTriangle size={15} className="shrink-0 mt-0.5 text-amber-400" />
+          <div>
+            <span className="font-medium block mb-0.5 text-amber-300">Resources Restricted by Plan Limits</span>
+            <p className="text-[11px] text-[var(--muted)] m-0 leading-relaxed">
+              Your Pro subscription has expired and your account has reverted to Free tier limits. No resources or historical metrics have been deleted. Eligible resources (oldest first: 3 HTTP, 1 Heartbeat, 1 Status Page) remain active. Remaining resources are safely restricted without false downtime alerts. Reactivate Pro anytime to restore full automated monitoring.
+            </p>
+          </div>
+        </div>
+      )}
+
       {hasOverLimit && (
         <div className="mb-5 flex items-start gap-2.5 p-3 rounded-[var(--radius)] border border-[#552b35] bg-[#1d1215] text-xs text-[var(--red)]">
           <AlertTriangle size={15} className="shrink-0 mt-0.5 text-[var(--red)]" />
@@ -127,6 +152,7 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
         {items.map(({ key, icon: Icon, data }) => {
           const percentage = data.limit > 0 ? Math.min(100, Math.round((data.used / data.limit) * 100)) : 0
           const isOver = data.used > data.limit
+          const hasRestricted = Boolean(data.restrictedCount && data.restrictedCount > 0)
           const isAtLimit = data.used === data.limit
           const isWarning = !isAtLimit && !isOver && percentage >= 70
 
@@ -134,7 +160,11 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
           let stateBadgeClass = 'border-[var(--line-bright)] text-[var(--muted)]'
           let barColor = 'bg-[var(--cyan)]'
 
-          if (isOver) {
+          if (hasRestricted) {
+            stateLabel = 'Restricted'
+            stateBadgeClass = 'border-amber-500/40 text-amber-300 bg-amber-500/10'
+            barColor = 'bg-amber-400'
+          } else if (isOver) {
             stateLabel = 'Over Quota'
             stateBadgeClass = 'border-[#752626] text-[var(--red)] bg-[#2a1313]'
             barColor = 'bg-[var(--red)]'
@@ -196,6 +226,13 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
                     style={{ width: `${loading ? 0 : percentage}%` }}
                   />
                 </div>
+
+                {hasRestricted && !loading && (
+                  <div className="mt-2 text-[10px] font-mono text-amber-300/80 flex items-center justify-between">
+                    <span>{data.activeCount ?? data.limit} Active</span>
+                    <span>{data.restrictedCount} Restricted</span>
+                  </div>
+                )}
               </div>
 
               {isAtLimit && onUpgrade && (

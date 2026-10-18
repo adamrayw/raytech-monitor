@@ -67,6 +67,7 @@ export interface Monitor {
   next_expected_at?: string | null
   deadline_at?: string | null
   heartbeat_token?: string | null
+  is_restricted_by_plan?: boolean
   created_at?: string
   updated_at?: string
 }
@@ -796,6 +797,10 @@ export interface SubscriptionResponse {
   description: string
   current_period_start: string | null
   current_period_end: string | null
+  current_period_end_wib?: string | null
+  remaining_seconds?: number | null
+  is_expired_pro?: boolean
+  auto_renew?: boolean
   cancel_at_period_end: boolean
   legacy_override: boolean
   upgrade_available: boolean
@@ -808,6 +813,8 @@ export interface SubscriptionUsageItemResponse {
   limit: number
   remaining: number
   over_limit: boolean
+  active_count?: number
+  restricted_count?: number
 }
 
 export interface SubscriptionUsageResponse {

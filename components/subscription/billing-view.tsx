@@ -87,6 +87,22 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
   useEffect(() => {
     fetchSubscription()
     fetchTransactions()
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        fetchSubscription()
+        fetchTransactions()
+        setRefreshKey((k) => k + 1)
+      }
+    }
+
+    window.addEventListener('focus', handleVisibilityChange)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      window.removeEventListener('focus', handleVisibilityChange)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
   }, [])
 
   // Handle return flow from Xendit hosted checkout
@@ -292,6 +308,10 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
         legacyOverride={subData?.legacy_override}
         status={subData?.status || 'active'}
         currentPeriodEnd={subData?.current_period_end}
+        currentPeriodEndWib={subData?.current_period_end_wib}
+        remainingSeconds={subData?.remaining_seconds ?? undefined}
+        isExpiredPro={subData?.is_expired_pro}
+        autoRenew={subData?.auto_renew ?? false}
       />
 
       {/* Section B: Usage Overview */}

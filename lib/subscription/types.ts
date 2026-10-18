@@ -30,6 +30,8 @@ export interface SubscriptionUsageItem {
   limit: number
   label: string
   unit: string
+  activeCount?: number
+  restrictedCount?: number
 }
 
 export interface SubscriptionUsage {

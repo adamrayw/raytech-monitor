@@ -888,6 +888,14 @@ function MonitorRow({
           <span className={`type-badge ${isHeartbeat ? 'heartbeat' : 'http'}`}>
             {isHeartbeat ? 'HEARTBEAT' : 'HTTP'}
           </span>
+          {monitor.is_restricted_by_plan && (
+            <span
+              className="text-[9px] font-mono px-1.5 py-0.5 rounded border border-amber-500/40 text-amber-300 bg-amber-500/10 uppercase tracking-wider"
+              title="Restricted by Free tier limits. Upgrade to Pro to resume checks."
+            >
+              RESTRICTED
+            </span>
+          )}
           {sslBadge}
         </div>
         <span>
@@ -2656,6 +2664,18 @@ function Detail({
         </div>
         <StatusBadge status={monitor.status} />
       </div>
+
+      {monitor.is_restricted_by_plan && (
+        <div className="mb-4 p-3 rounded-[var(--radius)] border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200 flex items-start gap-2.5">
+          <CircleAlert size={15} className="shrink-0 mt-0.5 text-amber-400" />
+          <div>
+            <strong className="block font-medium text-amber-300 mb-0.5">Restricted by Plan Limits</strong>
+            <p className="text-[11px] text-[var(--muted)] m-0 leading-relaxed">
+              This monitor exceeds active Free tier limits (3 HTTP / 1 Heartbeat). All historical metrics and configuration remain saved. Automated checks are paused until you reactivate Pro or remove older monitors.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Actions */}
       <div className="detail-actions">
