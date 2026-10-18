@@ -9,9 +9,10 @@ import { FALLBACK_SUBSCRIPTION_USAGE } from '@/lib/subscription/mock-subscriptio
 
 interface UsageOverviewProps {
   onUpgrade?: () => void
+  refreshKey?: number
 }
 
-export function UsageOverview({ onUpgrade }: UsageOverviewProps) {
+export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
   const [usage, setUsage] = useState<SubscriptionUsage>(FALLBACK_SUBSCRIPTION_USAGE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -60,7 +61,7 @@ export function UsageOverview({ onUpgrade }: UsageOverviewProps) {
 
   useEffect(() => {
     loadUsage()
-  }, [])
+  }, [refreshKey])
 
   const items = [
     {

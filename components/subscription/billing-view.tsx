@@ -53,6 +53,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
   const [txLoading, setTxLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [redirectNotice, setRedirectNotice] = useState<RedirectNotice | null>(null)
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const fetchSubscription = () => {
     setLoading(true)
@@ -117,6 +118,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
             checkoutId,
           })
           onShowToast('Pro subscription activated successfully!')
+          setRefreshKey((k) => k + 1)
           fetchSubscription()
           fetchTransactions()
           window.history.replaceState({}, '', window.location.pathname)
@@ -293,7 +295,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
       />
 
       {/* Section B: Usage Overview */}
-      <UsageOverview onUpgrade={handleOpenUpgrade} />
+      <UsageOverview onUpgrade={handleOpenUpgrade} refreshKey={refreshKey} />
 
       {/* Section C: Available Plans (Pricing Cards) */}
       <section className="space-y-4">
