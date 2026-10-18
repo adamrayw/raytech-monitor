@@ -1,2 +1,5 @@
-import AppRoute from '@/components/route-shell'
-export default function Page() { return <AppRoute /> }
+import LandingPage from '@/components/landing/landing-page'
+
+export default function Page() {
+  return <LandingPage />
+}
