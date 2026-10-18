@@ -35,7 +35,7 @@ export const PRO_PLAN: SubscriptionPlan = {
   isRecommended: true,
   priceDisplay: 'Rp49.000',
   priceRaw: 49000,
-  billingPeriod: '/ month',
+  billingPeriod: '/ 30 days',
   description: 'Advanced monitoring and alerting for production applications.',
   features: [
     '20 HTTP monitors',

@@ -362,6 +362,11 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
       <UpgradeModal
         isOpen={isUpgradeOpen}
         onClose={() => setIsUpgradeOpen(false)}
+        checkoutAllowed={
+          subData?.sandbox_checkout_allowed ??
+          subData?.billing_summary?.checkout_allowed ??
+          true
+        }
       />
     </div>
   )

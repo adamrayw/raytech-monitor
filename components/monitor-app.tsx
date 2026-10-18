@@ -82,6 +82,7 @@ import {
 import SettingsView from '@/components/settings-view'
 import StatusPagesView from '@/components/status-pages-view'
 import { BillingView, ProBadge } from '@/components/subscription'
+import { OnboardingBanner } from '@/components/onboarding-banner'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -544,7 +545,7 @@ export default function MonitorApp({
 
         <div className="content">
           {page === 'overview' && (
-            <Overview router={router} onShowToast={showToast} />
+            <Overview user={user} router={router} onShowToast={showToast} />
           )}
           {page === 'monitors' && (
             <Monitors router={router} onShowToast={showToast} />
@@ -930,9 +931,11 @@ function MonitorRow({
 }
 
 function Overview({
+  user,
   router,
   onShowToast,
 }: {
+  user: User
   router: ReturnType<typeof useRouter>
   onShowToast: (msg: string) => void
 }) {
@@ -1023,20 +1026,23 @@ function Overview({
               ))}
             </div>
           ) : (
-            <Empty
-              title="No monitors yet."
-              copy="Add your first website or API endpoint to start monitoring."
-              action={
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setModal(true)}
-                >
-                  <Plus size={15} />
-                  Add monitor
-                </button>
-              }
-            />
+            <>
+              <OnboardingBanner user={user} onStartCreate={() => setModal(true)} />
+              <Empty
+                title="No monitors yet."
+                copy="Add your first website or API endpoint to start monitoring."
+                action={
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setModal(true)}
+                  >
+                    <Plus size={15} />
+                    Add monitor
+                  </button>
+                }
+              />
+            </>
           )}
         </>
       )}
@@ -3663,6 +3669,24 @@ function Incidents() {
 }
 
 export function LoginScreen() {
+  const [oauthError, setOauthError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      const err = params.get('error')
+      if (err) {
+        if (err === 'access_denied') {
+          setOauthError('Google Sign-In was cancelled. Please authorize your Google account to access Raytech Monitor.')
+        } else if (err === 'auth_failed' || err === 'oauth_failed') {
+          setOauthError('Google authentication failed. Please try again.')
+        } else {
+          setOauthError(`Sign-in was not completed (${err}). Please try again.`)
+        }
+      }
+    }
+  }, [])
+
   const login = () => {
     window.location.href = `${getApiBaseUrl()}/auth/google/login`
   }
@@ -3691,6 +3715,29 @@ export function LoginScreen() {
           Monitor uptime, response status, incidents, and service health from one
           focused workspace.
         </p>
+
+        {oauthError && (
+          <div
+            role="alert"
+            style={{
+              padding: '11px 14px',
+              margin: '0 0 20px',
+              borderRadius: 'var(--radius)',
+              border: '1px solid #7f1d1d',
+              background: '#450a0a',
+              color: '#fecaca',
+              fontSize: 12,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 9,
+              textAlign: 'left',
+              lineHeight: 1.4,
+            }}
+          >
+            <CircleAlert size={16} className="shrink-0 text-rose-400" />
+            <span>{oauthError}</span>
+          </div>
+        )}
 
         <button type="button" className="google-button" onClick={login}>
           <span className="google-g">G</span>

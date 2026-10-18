@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { Activity } from 'lucide-react'
+import { Activity, ExternalLink } from 'lucide-react'
 import { getApiBaseUrl, type User } from '@/lib/api'
 
 interface FooterProps {
@@ -32,11 +32,11 @@ export function Footer({ user }: FooterProps) {
             </strong>
           </div>
           <p className="text-[11px] text-[var(--faint)] m-0">
-            Simple, reliable monitoring for modern applications and services.
+            Simple, reliable uptime monitoring for websites, APIs, and background services.
           </p>
         </div>
 
-        {/* Links */}
+        {/* Links Navigation */}
         <div className="flex flex-wrap items-center gap-6 font-mono text-[11px]">
           <a
             href="#features"
@@ -56,11 +56,17 @@ export function Footer({ user }: FooterProps) {
           >
             Pricing
           </a>
+          <a
+            href="#faq"
+            className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
+          >
+            FAQ
+          </a>
           <Link
             href="/status/raytech-operational"
             className="text-[var(--muted)] hover:text-[var(--cyan)] transition-colors no-underline"
           >
-            Status Page Demo
+            Status Demo
           </Link>
           <button
             type="button"
@@ -72,9 +78,35 @@ export function Footer({ user }: FooterProps) {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto mt-8 pt-6 border-t border-[var(--line)] flex flex-col sm:flex-row items-center justify-between gap-3 font-mono text-[10px] text-[var(--faint)]">
-        <span>&copy; 2026 Raytech Cloud Services. All rights reserved.</span>
-        <span>Infrastructure monitoring platform</span>
+      {/* Legal & Trust Secondary Navigation */}
+      <div className="max-w-6xl mx-auto mt-8 pt-6 border-t border-[var(--line)] flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px]">
+        <div className="flex flex-wrap items-center gap-4 text-[var(--muted)]">
+          <Link href="/privacy" className="hover:text-[var(--cyan)] transition-colors no-underline">
+            Kebijakan Privasi
+          </Link>
+          <Link href="/terms" className="hover:text-[var(--cyan)] transition-colors no-underline">
+            Syarat &amp; Ketentuan
+          </Link>
+          <Link href="/refund" className="hover:text-[var(--cyan)] transition-colors no-underline">
+            Kebijakan Refund
+          </Link>
+          <Link href="/contact" className="hover:text-[var(--cyan)] transition-colors no-underline">
+            Bantuan &amp; Kontak
+          </Link>
+          <a
+            href="https://raytech.cloud"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 hover:text-[var(--cyan)] transition-colors no-underline"
+          >
+            <span>raytech.cloud</span>
+            <ExternalLink size={10} />
+          </a>
+        </div>
+
+        <div className="text-[10px] text-[var(--faint)] text-center sm:text-right">
+          <span>&copy; 2026 Raytech Cloud Services &bull; All rights reserved.</span>
+        </div>
       </div>
     </footer>
   )

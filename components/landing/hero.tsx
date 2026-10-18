@@ -65,22 +65,22 @@ export function Hero({ user }: HeroProps) {
             onClick={handleStart}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[var(--radius)] text-xs sm:text-sm font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-all border-0 shadow-lg shadow-[var(--cyan)]/10 cursor-pointer"
           >
-            <span>{user ? 'Go to Dashboard' : 'Start for Free'}</span>
+            <span>{user ? 'Go to Dashboard' : 'Start Monitoring Free'}</span>
             <ArrowRight size={15} />
           </button>
 
           <a
-            href="#features"
+            href="#pricing"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[var(--radius)] text-xs sm:text-sm font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] hover:border-[var(--line)] bg-[var(--panel-2)]/60 transition-colors no-underline"
           >
-            <span>Explore Features</span>
+            <span>See Pricing</span>
           </a>
         </div>
 
         {/* Microcopy */}
         <div className="flex items-center gap-2 mt-4 text-[11px] font-mono text-[var(--faint)]">
           <ShieldCheck size={13} className="text-[var(--muted)]" />
-          <span>No credit card required. Free tier forever.</span>
+          <span>No credit card required &bull; Free tier forever &bull; Quick setup with Google sign-in</span>
         </div>
       </div>
     </section>

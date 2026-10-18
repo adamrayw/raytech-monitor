@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState } from 'react'
+import React from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Check, Clock, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Check, ShieldCheck, Sparkles } from 'lucide-react'
 import { FREE_PLAN, PRO_PLAN } from '@/lib/subscription/plans'
 import { getApiBaseUrl, type User } from '@/lib/api'
 
@@ -12,11 +12,18 @@ interface PricingSectionProps {
 
 export function PricingSection({ user }: PricingSectionProps) {
   const router = useRouter()
-  const [showProNotice, setShowProNotice] = useState(false)
 
   const handleFreeAction = () => {
     if (user) {
       router.push('/app')
+    } else {
+      window.location.href = `${getApiBaseUrl()}/auth/google/login`
+    }
+  }
+
+  const handleProAction = () => {
+    if (user) {
+      router.push('/settings/billing')
     } else {
       window.location.href = `${getApiBaseUrl()}/auth/google/login`
     }
@@ -28,13 +35,13 @@ export function PricingSection({ user }: PricingSectionProps) {
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-16">
           <span className="font-mono text-[10px] tracking-widest text-[var(--cyan)] uppercase block mb-2">
-            SIMPLE PRICING
+            TRANSPARENT PRICING
           </span>
           <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text)] mb-3">
-            Start free. Scale when you need more.
+            Start free. Upgrade when you need more.
           </h2>
           <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed m-0">
-            Simple plans for personal projects and growing services. No hidden limits.
+            Simple 30-day access passes with manual renewal. Zero surprise recurring charges.
           </p>
         </div>
 
@@ -60,7 +67,7 @@ export function PricingSection({ user }: PricingSectionProps) {
                   {FREE_PLAN.priceDisplay}
                 </span>
                 <span className="font-mono text-xs text-[var(--muted)]">
-                  / month
+                  / forever
                 </span>
               </div>
 
@@ -79,13 +86,13 @@ export function PricingSection({ user }: PricingSectionProps) {
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--muted)]" />
                     </span>
-                    <span>5-minute checks</span>
+                    <span>5-minute checks (300s)</span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--muted)]" />
                     </span>
-                    <span>1 Heartbeat monitor</span>
+                    <span>1 Heartbeat (cron) monitor</span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
@@ -103,7 +110,7 @@ export function PricingSection({ user }: PricingSectionProps) {
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--muted)]" />
                     </span>
-                    <span>In-app notifications</span>
+                    <span>In-app notifications feed</span>
                   </li>
                 </ul>
               </div>
@@ -115,7 +122,7 @@ export function PricingSection({ user }: PricingSectionProps) {
                 onClick={handleFreeAction}
                 className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-[var(--radius)] font-mono text-xs font-medium text-[var(--text)] border border-[var(--line-bright)] hover:border-[var(--line)] bg-[var(--panel-2)] hover:bg-[#151c20] transition-colors cursor-pointer"
               >
-                <span>{user ? 'Open Dashboard' : 'Start for Free'}</span>
+                <span>{user ? 'Open Dashboard' : 'Start Monitoring Free'}</span>
                 <ArrowRight size={13} />
               </button>
             </div>
@@ -137,7 +144,7 @@ export function PricingSection({ user }: PricingSectionProps) {
                   {PRO_PLAN.name}
                 </h3>
                 <span className="font-mono text-[10px] px-2 py-0.5 rounded-[2px] bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)]">
-                  PRODUCTION
+                  30-DAY PASS
                 </span>
               </div>
               <p className="text-xs text-[var(--muted)] m-0 mb-6 min-h-[34px]">
@@ -149,7 +156,7 @@ export function PricingSection({ user }: PricingSectionProps) {
                   {PRO_PLAN.priceDisplay}
                 </span>
                 <span className="font-mono text-xs text-[var(--muted)]">
-                  / month
+                  / 30 days
                 </span>
               </div>
 
@@ -162,43 +169,43 @@ export function PricingSection({ user }: PricingSectionProps) {
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>20 HTTP monitors</span>
+                    <span><strong>20 HTTP monitors</strong></span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>1-minute check intervals</span>
+                    <span><strong>1-minute check intervals</strong> (60s)</span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>20 Heartbeat monitors</span>
+                    <span><strong>20 Heartbeat monitors</strong> for cron jobs</span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>5 Public Status Pages</span>
+                    <span><strong>5 Public Status Pages</strong></span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>SSL certificate monitoring</span>
+                    <span><strong>SSL certificate monitoring</strong> &amp; 14-day warnings</span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--text)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
                       <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>Email alerts &amp; recovery notices</span>
+                    <span><strong>Instant email alerts</strong> &amp; recovery reports</span>
                   </li>
                   <li className="flex items-start gap-2.5 text-[var(--muted)]">
                     <span className="shrink-0 w-4 h-4 rounded-[2px] bg-[var(--panel-2)] border border-[var(--line-bright)] grid place-items-center mt-0.5">
-                      <Check size={11} className="text-[var(--muted)]" />
+                      <Check size={11} className="text-[var(--cyan)]" />
                     </span>
-                    <span>90-day incident history (planned)</span>
+                    <span>Uptime &amp; latency analytics</span>
                   </li>
                 </ul>
               </div>
@@ -207,82 +214,27 @@ export function PricingSection({ user }: PricingSectionProps) {
             <div>
               <button
                 type="button"
-                onClick={() => setShowProNotice(true)}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-[var(--radius)] font-mono text-xs font-medium text-[var(--cyan)] border border-[var(--cyan)]/50 bg-[var(--cyan)]/10 hover:bg-[var(--cyan)]/20 transition-colors cursor-pointer"
+                onClick={handleProAction}
+                className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-[var(--radius)] font-mono text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors cursor-pointer border-0 shadow-lg shadow-[var(--cyan)]/10"
               >
-                <span>Pro — Coming Soon</span>
-                <Clock size={13} />
+                <span>{user ? 'Upgrade in Billing Settings' : 'Get Started with Pro'}</span>
+                <ArrowRight size={13} />
               </button>
             </div>
           </div>
         </div>
 
-        {/* Microcopy Below Pricing */}
-        <p className="text-center font-mono text-[11px] text-[var(--faint)] mt-8">
-          Self-serve billing infrastructure is currently under active preparation. All existing features remain accessible during the free beta period.
-        </p>
+        {/* Microcopy & Manual Renewal Disclosure */}
+        <div className="mt-8 text-center max-w-2xl mx-auto space-y-2">
+          <div className="inline-flex items-center gap-2 text-xs font-mono text-[var(--muted)]">
+            <ShieldCheck size={14} className="text-[var(--cyan)]" />
+            <span>Manual 30-day renewal &bull; Zero auto-debits &bull; Unused days accumulate on extension</span>
+          </div>
+          <p className="font-mono text-[11px] text-[var(--faint)] m-0 leading-relaxed">
+            When a Pro pass expires, your account safely transitions to Free limits. All monitors and incident logs remain saved, and Pro can be reactivated at any time.
+          </p>
+        </div>
       </div>
-
-      {/* Pro Coming Soon Modal */}
-      {showProNotice && (
-        <div
-          className="modal-backdrop"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowProNotice(false)
-          }}
-        >
-          <div className="modal max-w-md p-6 rounded-[var(--radius)] border border-[var(--line-bright)] bg-[#0f1417] shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--line)] mb-4">
-              <div className="flex items-center gap-2">
-                <Sparkles size={16} className="text-[var(--cyan)]" />
-                <h4 className="text-base font-medium text-[var(--text)] m-0">
-                  Pro Plan — Coming Soon
-                </h4>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowProNotice(false)}
-                className="text-[var(--muted)] hover:text-[var(--text)] bg-transparent border-0 p-1 cursor-pointer"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <p className="text-xs text-[var(--muted)] leading-relaxed mb-4">
-              Automated subscription billing, payment gateways, and Pro plan upgrades are currently in final development.
-            </p>
-
-            <div className="p-3.5 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60 text-xs text-[var(--text)] space-y-1.5 mb-5">
-              <div className="font-mono text-[11px] text-[var(--cyan)] font-medium">
-                Pro Tier Target: Rp49.000 / month
-              </div>
-              <div className="text-[11px] text-[var(--muted)]">
-                Includes 20 HTTP monitors, 1-minute intervals, 20 heartbeats, SSL tracking, and email alerts.
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowProNotice(false)}
-                className="px-4 py-2 rounded-[var(--radius)] text-xs text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] bg-transparent"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowProNotice(false)
-                  handleFreeAction()
-                }}
-                className="px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium text-[var(--bg)] bg-[var(--cyan)] border-0 cursor-pointer"
-              >
-                Start for Free Now
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   )
 }

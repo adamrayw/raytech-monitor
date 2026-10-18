@@ -55,7 +55,7 @@ export function FinalCTA({ user }: FinalCTAProps) {
 
         <div className="flex items-center justify-center gap-2 mt-5 text-[11px] font-mono text-[var(--faint)]">
           <ShieldCheck size={13} className="text-[var(--muted)]" />
-          <span>No credit card required &middot; Set up in under 2 minutes</span>
+          <span>No credit card required &middot; Free tier forever &middot; Instant Google sign-in</span>
         </div>
       </div>
     </section>

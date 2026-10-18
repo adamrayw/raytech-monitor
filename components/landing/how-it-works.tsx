@@ -10,7 +10,7 @@ export function HowItWorks() {
       icon: PlusCircle,
       title: 'Add your service',
       description:
-        'Enter a website or API URL, or create a heartbeat monitor for a background cron job in under a minute.',
+        'Enter a website or API URL, or configure a heartbeat monitor for a background cron job with ease.',
     },
     {
       num: '02',
@@ -40,7 +40,7 @@ export function HowItWorks() {
             Monitoring in three simple steps.
           </h2>
           <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed m-0">
-            Get up and running in minutes without complex agent installations or infrastructure changes.
+            Get started without complex agent installations or infrastructure changes.
           </p>
         </div>
 

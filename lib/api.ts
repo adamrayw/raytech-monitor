@@ -786,6 +786,8 @@ export interface SubscriptionBillingSummary {
   billing_cycle: string
   renewal_date: string | null
   invoices_count: number
+  checkout_allowed?: boolean
+  checkout_mode?: string
 }
 
 export interface SubscriptionResponse {
@@ -804,6 +806,7 @@ export interface SubscriptionResponse {
   cancel_at_period_end: boolean
   legacy_override: boolean
   upgrade_available: boolean
+  sandbox_checkout_allowed?: boolean
   entitlements: SubscriptionEntitlements
   billing_summary: SubscriptionBillingSummary
 }

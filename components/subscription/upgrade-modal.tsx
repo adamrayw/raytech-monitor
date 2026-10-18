@@ -9,12 +9,14 @@ interface UpgradeModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccessRedirect?: (checkoutUrl: string) => void
+  checkoutAllowed?: boolean
 }
 
 export function UpgradeModal({
   isOpen,
   onClose,
   onSuccessRedirect,
+  checkoutAllowed = true,
 }: UpgradeModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(false)
@@ -167,7 +169,7 @@ export function UpgradeModal({
         </div>
 
         {/* Payment Security & Details Box */}
-        <div className="mb-6 p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60 text-xs text-[var(--muted)] flex items-start gap-2.5">
+        <div className="mb-5 p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60 text-xs text-[var(--muted)] flex items-start gap-2.5">
           <ShieldCheck size={16} className="text-[var(--cyan)] shrink-0 mt-0.5" />
           <div className="leading-relaxed text-[11px]">
             <strong className="text-[var(--text)] block mb-0.5">
@@ -178,6 +180,28 @@ export function UpgradeModal({
             </span>
           </div>
         </div>
+
+        {/* Sandbox Restricted Notice */}
+        {!checkoutAllowed && (
+          <div className="mb-5 p-3.5 rounded-[var(--radius)] border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-2.5">
+            <AlertCircle size={16} className="text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-1">
+              <strong className="block font-mono text-[11px] text-amber-300 uppercase tracking-wider">
+                Akses Uji Coba Terbatas (Sandbox Mode)
+              </strong>
+              <p className="m-0 text-[11px] leading-relaxed text-amber-200/90">
+                Payment gateway saat ini beroperasi dalam mode Sandbox pengujian dan dibatasi hanya untuk akun penguji terdaftar. Pembelian publik belum dibuka untuk mencegah transaksi keliru.
+              </p>
+              <p className="m-0 text-[11px] text-amber-200/80">
+                Untuk mengajukan akses pengujian atau aktivasi manual, silakan hubungi tim dukungan di{' '}
+                <a href="mailto:alerts@raytech.cloud" className="text-amber-300 underline font-mono">
+                  alerts@raytech.cloud
+                </a>
+                .
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Error message */}
         {error && (
@@ -204,14 +228,20 @@ export function UpgradeModal({
           <button
             type="button"
             onClick={handleProceedToCheckout}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors cursor-pointer disabled:opacity-75 disabled:cursor-wait"
+            disabled={loading || !checkoutAllowed}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium transition-colors border-0 ${
+              !checkoutAllowed
+                ? 'bg-[var(--panel-2)] text-[var(--muted)] border border-[var(--line)] cursor-not-allowed opacity-60'
+                : 'text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] cursor-pointer disabled:opacity-75 disabled:cursor-wait'
+            }`}
           >
             {loading ? (
               <>
                 <Loader2 size={13} className="animate-spin" />
                 <span>Redirecting to Xendit...</span>
               </>
+            ) : !checkoutAllowed ? (
+              <span>Sandbox Access Restricted</span>
             ) : (
               <>
                 <span>Continue to Payment</span>
