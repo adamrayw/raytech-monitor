@@ -1,12 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import {
   Activity,
   AlertTriangle,
   Check,
   CheckCircle2,
   Clock,
+  CreditCard,
   Info,
   Mail,
   RefreshCw,
@@ -32,6 +34,7 @@ interface SettingsViewProps {
 }
 
 export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
+  const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -172,6 +175,22 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
 
   return (
     <div className="settings-container">
+      {/* Settings Subnav Tabs */}
+      <div className="settings-subnav">
+        <button type="button" className="settings-subnav-btn active">
+          <Sliders size={13} />
+          Notifications
+        </button>
+        <button
+          type="button"
+          className="settings-subnav-btn"
+          onClick={() => router.push('/settings/billing')}
+        >
+          <CreditCard size={13} />
+          Billing &amp; Plan
+        </button>
+      </div>
+
       {/* Test Mode Banner */}
       {prefs.test_mode && (
         <div className="settings-test-banner">

@@ -11,6 +11,7 @@ import {
   CircleAlert,
   Clock3,
   Copy,
+  CreditCard,
   ExternalLink,
   Globe,
   LogOut,
@@ -76,6 +77,7 @@ import {
 } from '@/lib/format'
 import SettingsView from '@/components/settings-view'
 import StatusPagesView from '@/components/status-pages-view'
+import { BillingView, ProBadge } from '@/components/subscription'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -260,17 +262,19 @@ export default function MonitorApp({
   }, [refreshNotifications])
 
   const page =
-    pathname === '/monitors'
-      ? 'monitors'
-      : pathname === '/incidents'
-        ? 'incidents'
-        : pathname === '/settings'
-          ? 'settings'
-          : pathname === '/status-pages'
-            ? 'status-pages'
-            : pathname.startsWith('/monitors/')
-              ? 'detail'
-              : 'overview'
+    pathname === '/settings/billing'
+      ? 'billing'
+      : pathname === '/monitors'
+        ? 'monitors'
+        : pathname === '/incidents'
+          ? 'incidents'
+          : pathname === '/settings'
+            ? 'settings'
+            : pathname === '/status-pages'
+              ? 'status-pages'
+              : pathname.startsWith('/monitors/')
+                ? 'detail'
+                : 'overview'
 
   const title =
     page === 'overview'
@@ -279,11 +283,13 @@ export default function MonitorApp({
         ? 'Monitors'
         : page === 'incidents'
           ? 'Incidents'
-          : page === 'settings'
-            ? 'Settings'
-            : page === 'status-pages'
-              ? 'Status Pages'
-              : 'Monitor detail'
+          : page === 'status-pages'
+            ? 'Status Pages'
+            : page === 'settings'
+              ? 'Settings'
+              : page === 'billing'
+                ? 'Billing & Plan'
+                : 'Monitor detail'
 
   return (
     <div className="app-shell">
@@ -360,6 +366,17 @@ export default function MonitorApp({
           >
             <Sliders size={16} />
             Settings
+          </button>
+          <button
+            type="button"
+            className={page === 'billing' ? 'active' : ''}
+            onClick={() => {
+              router.push('/settings/billing')
+              setMobileNav(false)
+            }}
+          >
+            <CreditCard size={16} />
+            Billing &amp; Plan
           </button>
         </nav>
 
@@ -534,6 +551,9 @@ export default function MonitorApp({
           )}
           {page === 'settings' && (
             <SettingsView user={user} onShowToast={showToast} />
+          )}
+          {page === 'billing' && (
+            <BillingView user={user} onShowToast={showToast} />
           )}
           {page === 'detail' && (
             <Detail
@@ -1612,7 +1632,10 @@ function MonitorForm({
             <div className="ssl-form-section">
               <div className="ssl-toggle-row">
                 <div className="ssl-toggle-label">
-                  <strong>Monitor SSL certificate</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <strong>Monitor SSL certificate</strong>
+                    <ProBadge size="xs" />
+                  </div>
                   <small>Track certificate validity and get notified before expiry.</small>
                   {!isHttps && (
                     <span style={{ color: 'var(--amber)', fontSize: 11, marginTop: 4 }}>
