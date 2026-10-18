@@ -41,6 +41,8 @@ import {
   getMonitors,
   getMonitorSSL,
   getNotifications,
+  getSubscription,
+  getSubscriptionUsage,
   markAllNotificationsRead,
   markNotificationRead,
   regenerateHeartbeatToken,
@@ -58,6 +60,8 @@ import {
   type NotificationItem,
   type SSLDetails,
   type SSLStatus,
+  type SubscriptionResponse,
+  type SubscriptionUsageResponse,
   type UpdateMonitorPayload,
   type User,
 } from '@/lib/api'
@@ -1373,6 +1377,38 @@ function MonitorForm({
   const [sslEnabled, setSslEnabled] = useState(monitor?.ssl_monitoring_enabled ?? false)
   const [sslWarningDays, setSslWarningDays] = useState(monitor?.ssl_warning_days ?? 14)
 
+  // Subscription & quota state
+  const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null)
+  const [usage, setUsage] = useState<SubscriptionUsageResponse | null>(null)
+
+  useEffect(() => {
+    getSubscription().then(setSubscription).catch(() => {})
+    getSubscriptionUsage().then(setUsage).catch(() => {})
+  }, [])
+
+  const isPro = subscription?.plan === 'pro' || subscription?.legacy_override === true
+  const minHttpInterval = subscription?.entitlements?.min_http_interval_seconds ?? (isPro ? 60 : 300)
+  const sslEntitled = subscription?.entitlements?.ssl_monitoring ?? isPro
+
+  // Adjust interval if current is below plan allowed minimum
+  useEffect(() => {
+    if (!monitor && !isPro && interval < minHttpInterval) {
+      setIntervalValue(minHttpInterval)
+    }
+  }, [isPro, minHttpInterval, interval, monitor])
+
+  const httpCount = usage?.http_monitors?.used ?? 0
+  const httpLimit = usage?.http_monitors?.limit ?? (isPro ? 20 : 3)
+  const isHttpQuotaReached = !monitor && monitorType === 'http' && httpCount >= httpLimit
+  const isHttpNearLimit = !monitor && monitorType === 'http' && !isHttpQuotaReached && httpCount === httpLimit - 1
+
+  const hbCount = usage?.heartbeat_monitors?.used ?? 0
+  const hbLimit = usage?.heartbeat_monitors?.limit ?? (isPro ? 20 : 1)
+  const isHbQuotaReached = !monitor && monitorType === 'heartbeat' && hbCount >= hbLimit
+  const isHbNearLimit = !monitor && monitorType === 'heartbeat' && !isHbQuotaReached && hbCount === hbLimit - 1
+
+  const isQuotaReached = monitorType === 'http' ? isHttpQuotaReached : isHbQuotaReached
+
   // Heartbeat-specific state
   const [hbInterval, setHbInterval] = useState(monitor?.expected_interval_seconds || 3600)
   const [hbGrace, setHbGrace] = useState(monitor?.grace_period_seconds || 600)
@@ -1530,6 +1566,78 @@ function MonitorForm({
 
         {error && <ErrorBanner message={error} />}
 
+        {/* Quota reached banner */}
+        {isQuotaReached && (
+          <div
+            style={{
+              padding: '12px 14px',
+              borderRadius: 'var(--radius)',
+              background: '#1d1215',
+              border: '1px solid #552b35',
+              marginBottom: 16,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              fontSize: 12,
+            }}
+          >
+            <div>
+              <strong style={{ color: 'var(--red)', display: 'block', marginBottom: 2 }}>
+                {monitorType === 'http'
+                  ? `You've reached your ${isPro ? 'Pro' : 'Free'} plan limit of ${httpLimit} HTTP monitors.`
+                  : `You've reached your ${isPro ? 'Pro' : 'Free'} plan limit of ${hbLimit} Heartbeat monitors.`}
+              </strong>
+              <span style={{ color: 'var(--muted)', fontSize: 11 }}>
+                Upgrade your subscription to increase monitoring quotas and unlock 1-minute intervals.
+              </span>
+            </div>
+            <a
+              href="/settings/billing"
+              className="primary-button"
+              style={{
+                fontSize: 11,
+                padding: '6px 12px',
+                whiteSpace: 'nowrap',
+                textDecoration: 'none',
+              }}
+            >
+              View Plans
+            </a>
+          </div>
+        )}
+
+        {/* Subtle Near Limit indicator */}
+        {!isQuotaReached && (isHttpNearLimit || isHbNearLimit) && (
+          <div
+            style={{
+              padding: '8px 12px',
+              borderRadius: 'var(--radius)',
+              background: 'var(--panel-2)',
+              border: '1px solid var(--line-bright)',
+              marginBottom: 14,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              fontSize: 11,
+              color: 'var(--muted)',
+            }}
+          >
+            <span>
+              Quota notice:{' '}
+              {monitorType === 'http'
+                ? `${httpCount} of ${httpLimit} HTTP monitors used`
+                : `${hbCount} of ${hbLimit} Heartbeat monitors used`}
+            </span>
+            <a
+              href="/settings/billing"
+              style={{ color: 'var(--cyan)', textDecoration: 'none' }}
+            >
+              Upgrade plan
+            </a>
+          </div>
+        )}
+
         {!monitor && (
           <div className="monitor-type-tabs">
             <button
@@ -1620,11 +1728,14 @@ function MonitorForm({
                 disabled={submitting}
                 onChange={(e) => setIntervalValue(Number(e.target.value))}
               >
-                {intervalOptions.map(([value, label]) => (
-                  <option value={value} key={value}>
-                    {label}
-                  </option>
-                ))}
+                {intervalOptions.map(([value, label]) => {
+                  const isLocked = !isPro && value < minHttpInterval
+                  return (
+                    <option value={value} key={value} disabled={isLocked}>
+                      {label} {isLocked ? '— Pro only (min 5m on Free)' : ''}
+                    </option>
+                  )
+                })}
               </select>
             </label>
 
@@ -1637,24 +1748,45 @@ function MonitorForm({
                     <ProBadge size="xs" />
                   </div>
                   <small>Track certificate validity and get notified before expiry.</small>
-                  {!isHttps && (
+                  {!sslEntitled && !monitor?.ssl_monitoring_enabled && (
+                    <span style={{ color: 'var(--cyan)', fontSize: 11, marginTop: 4, display: 'block' }}>
+                      SSL monitoring is a Pro feature.{' '}
+                      <a href="/settings/billing" style={{ color: 'var(--cyan)', textDecoration: 'underline' }}>
+                        View Plans
+                      </a>
+                    </span>
+                  )}
+                  {(sslEntitled || monitor?.ssl_monitoring_enabled) && !isHttps && (
                     <span style={{ color: 'var(--amber)', fontSize: 11, marginTop: 4 }}>
                       SSL monitoring requires an HTTPS URL.
                     </span>
                   )}
                 </div>
-                <label className="ssl-switch" title={!isHttps ? 'Requires HTTPS URL' : undefined}>
+                <label
+                  className="ssl-switch"
+                  title={
+                    !sslEntitled && !monitor?.ssl_monitoring_enabled
+                      ? 'Pro plan required'
+                      : !isHttps
+                        ? 'Requires HTTPS URL'
+                        : undefined
+                  }
+                >
                   <input
                     type="checkbox"
-                    disabled={submitting || !isHttps}
-                    checked={isHttps && sslEnabled}
+                    disabled={
+                      submitting ||
+                      !isHttps ||
+                      (!sslEntitled && !monitor?.ssl_monitoring_enabled)
+                    }
+                    checked={isHttps && sslEnabled && (sslEntitled || Boolean(monitor?.ssl_monitoring_enabled))}
                     onChange={(e) => setSslEnabled(e.target.checked)}
                   />
                   <span className="ssl-slider" />
                 </label>
               </div>
 
-              {isHttps && sslEnabled && (
+              {isHttps && sslEnabled && (sslEntitled || Boolean(monitor?.ssl_monitoring_enabled)) && (
                 <label style={{ marginTop: 14 }}>
                   Expiry warning threshold
                   <select
@@ -1742,15 +1874,17 @@ function MonitorForm({
           <button
             className="primary-button"
             type="submit"
-            disabled={submitting}
+            disabled={submitting || isQuotaReached}
           >
             {submitting
               ? monitor
                 ? 'Saving...'
                 : 'Creating...'
-              : monitor
-                ? 'Save changes'
-                : 'Create monitor'}
+              : isQuotaReached
+                ? 'Limit Reached'
+                : monitor
+                  ? 'Save changes'
+                  : 'Create monitor'}
           </button>
         </div>
       </form>

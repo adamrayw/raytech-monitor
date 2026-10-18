@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { Activity, Globe, Heart, RefreshCw } from 'lucide-react'
-import { getMonitors, getStatusPages } from '@/lib/api'
+import { Activity, AlertTriangle, Globe, Heart, RefreshCw } from 'lucide-react'
+import { getSubscriptionUsage, SubscriptionUsageResponse } from '@/lib/api'
 import { FREE_PLAN } from '@/lib/subscription/plans'
 import { SubscriptionUsage } from '@/lib/subscription/types'
 import { FALLBACK_SUBSCRIPTION_USAGE } from '@/lib/subscription/mock-subscription'
@@ -15,46 +15,44 @@ export function UsageOverview({ onUpgrade }: UsageOverviewProps) {
   const [usage, setUsage] = useState<SubscriptionUsage>(FALLBACK_SUBSCRIPTION_USAGE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [hasOverLimit, setHasOverLimit] = useState(false)
 
   const loadUsage = async () => {
     setLoading(true)
     setError(null)
     try {
-      const [monitorsRes, statusPagesRes] = await Promise.all([
-        getMonitors().catch(() => ({ items: [], total: 0 })),
-        getStatusPages().catch(() => ({ items: [], count: 0 })),
-      ])
+      const usageRes = await getSubscriptionUsage()
 
-      const monitors = monitorsRes.items || []
-      const statusPages = statusPagesRes.items || []
+      const isOver =
+        usageRes.http_monitors.over_limit ||
+        usageRes.heartbeat_monitors.over_limit ||
+        usageRes.status_pages.over_limit
 
-      const httpCount = monitors.filter((m) => m.type !== 'heartbeat').length
-      const heartbeatCount = monitors.filter((m) => m.type === 'heartbeat').length
-      const statusPageCount = statusPages.length
+      setHasOverLimit(isOver)
 
       setUsage({
         httpMonitors: {
-          used: httpCount,
-          limit: FREE_PLAN.limits.httpMonitors,
+          used: usageRes.http_monitors.used,
+          limit: usageRes.http_monitors.limit,
           label: 'HTTP Monitors',
           unit: 'monitors',
         },
         heartbeatMonitors: {
-          used: heartbeatCount,
-          limit: FREE_PLAN.limits.heartbeatMonitors,
+          used: usageRes.heartbeat_monitors.used,
+          limit: usageRes.heartbeat_monitors.limit,
           label: 'Heartbeat Monitors',
           unit: 'monitors',
         },
         statusPages: {
-          used: statusPageCount,
-          limit: FREE_PLAN.limits.statusPages,
+          used: usageRes.status_pages.used,
+          limit: usageRes.status_pages.limit,
           label: 'Public Status Pages',
           unit: 'pages',
         },
         isRealData: true,
       })
     } catch (err) {
-      setError('Unable to load live usage counts.')
+      setError('Unable to load subscription usage from backend.')
     } finally {
       setLoading(false)
     }
@@ -112,17 +110,34 @@ export function UsageOverview({ onUpgrade }: UsageOverviewProps) {
         </div>
       </div>
 
+      {hasOverLimit && (
+        <div className="mb-5 flex items-start gap-2.5 p-3 rounded-[var(--radius)] border border-[#552b35] bg-[#1d1215] text-xs text-[var(--red)]">
+          <AlertTriangle size={15} className="shrink-0 mt-0.5 text-[var(--red)]" />
+          <div>
+            <span className="font-medium block mb-0.5">Grandfathered Quota Notice</span>
+            <p className="text-[11px] text-[var(--muted)] m-0 leading-relaxed">
+              Your account currently exceeds the standard plan quota. All existing monitors and status pages continue running normally without interruption. Creating additional resources is restricted until your active count aligns with plan limits or you upgrade to Pro.
+            </p>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {items.map(({ key, icon: Icon, data }) => {
           const percentage = data.limit > 0 ? Math.min(100, Math.round((data.used / data.limit) * 100)) : 0
-          const isAtLimit = data.used >= data.limit
-          const isWarning = !isAtLimit && percentage >= 70
+          const isOver = data.used > data.limit
+          const isAtLimit = data.used === data.limit
+          const isWarning = !isAtLimit && !isOver && percentage >= 70
 
           let stateLabel = 'Available'
           let stateBadgeClass = 'border-[var(--line-bright)] text-[var(--muted)]'
           let barColor = 'bg-[var(--cyan)]'
 
-          if (isAtLimit) {
+          if (isOver) {
+            stateLabel = 'Over Quota'
+            stateBadgeClass = 'border-[#752626] text-[var(--red)] bg-[#2a1313]'
+            barColor = 'bg-[var(--red)]'
+          } else if (isAtLimit) {
             stateLabel = 'At Limit'
             stateBadgeClass = 'border-[#552b35] text-[var(--red)] bg-[#1d1215]'
             barColor = 'bg-[var(--red)]'

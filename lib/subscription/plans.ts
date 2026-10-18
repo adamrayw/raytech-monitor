@@ -44,8 +44,8 @@ export const PRO_PLAN: SubscriptionPlan = {
     '5 Public Status Pages',
     'SSL certificate expiry monitoring',
     'Instant email alerts & recovery reports',
-    '90-day incident retention',
-    'Priority check scheduling',
+    'Incident history tracking',
+    'Uptime & response-time analytics',
   ],
   limits: {
     httpMonitors: 20,
@@ -55,8 +55,8 @@ export const PRO_PLAN: SubscriptionPlan = {
     statusPages: 5,
     sslMonitoring: true,
     emailAlerts: true,
-    incidentHistoryDays: 90,
-    customDomainSupport: true,
+    incidentHistoryDays: 30,
+    customDomainSupport: false,
   },
 }
 
@@ -106,10 +106,10 @@ export const COMPARISON_FEATURES: ComparisonFeature[] = [
   },
   {
     name: 'Incident History Retention',
-    description: 'Duration incident records and root-cause analyses are kept',
+    description: 'Incident records and root-cause analyses retention',
     category: 'Alerts & History',
-    free: '30 days',
-    pro: '90 days',
+    free: 'Subject to retention',
+    pro: 'Subject to retention',
   },
   {
     name: 'Uptime & Response Metrics',
@@ -124,12 +124,5 @@ export const COMPARISON_FEATURES: ComparisonFeature[] = [
     category: 'Status Pages',
     free: '1 page',
     pro: '5 pages',
-  },
-  {
-    name: 'Custom Domain Support',
-    description: 'Point status.yourdomain.com directly to your status page',
-    category: 'Status Pages',
-    free: false,
-    pro: true,
   },
 ]

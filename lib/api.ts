@@ -289,9 +289,19 @@ export async function apiFetch<T>(
     try {
       data = await response.json()
       if (typeof data === 'object' && data !== null) {
-        const body = data as { detail?: string | { msg?: string }[]; message?: string }
+        const body = data as {
+          detail?: string | { msg?: string }[] | { message?: string; code?: string }
+          message?: string
+        }
         if (typeof body.detail === 'string') {
           message = body.detail
+        } else if (
+          typeof body.detail === 'object' &&
+          body.detail !== null &&
+          'message' in body.detail &&
+          typeof (body.detail as Record<string, unknown>).message === 'string'
+        ) {
+          message = (body.detail as Record<string, unknown>).message as string
         } else if (Array.isArray(body.detail) && body.detail[0]?.msg) {
           message = body.detail[0].msg
         } else if (typeof body.message === 'string') {
@@ -742,4 +752,82 @@ export async function getPublicStatusIncidents(
     `/public/status/${slug}/incidents?limit=${limit}`,
   )
 }
+
+// ----------------------------------------------------
+// Subscription & Entitlements API
+// ----------------------------------------------------
+
+export interface SubscriptionEntitlements {
+  id: string
+  name: string
+  price_display: string
+  price_raw: number
+  billing_period: string
+  description: string
+  max_http_monitors: number
+  min_http_interval_seconds: number
+  min_http_interval_display: string
+  max_heartbeat_monitors: number
+  max_status_pages: number
+  ssl_monitoring: boolean
+  email_alerts: boolean
+  in_app_notifications: boolean
+  incident_history_days: number
+  features: string[]
+}
+
+export interface SubscriptionBillingSummary {
+  plan_id: string
+  plan_name: string
+  status: string
+  status_display: string
+  payment_method: string
+  billing_cycle: string
+  renewal_date: string | null
+  invoices_count: number
+}
+
+export interface SubscriptionResponse {
+  plan: 'free' | 'pro'
+  status: 'active' | 'expired' | 'canceled'
+  name: string
+  price_display: string
+  billing_period: string
+  description: string
+  current_period_start: string | null
+  current_period_end: string | null
+  cancel_at_period_end: boolean
+  legacy_override: boolean
+  upgrade_available: boolean
+  entitlements: SubscriptionEntitlements
+  billing_summary: SubscriptionBillingSummary
+}
+
+export interface SubscriptionUsageItemResponse {
+  used: number
+  limit: number
+  remaining: number
+  over_limit: boolean
+}
+
+export interface SubscriptionUsageResponse {
+  plan: 'free' | 'pro'
+  legacy_override: boolean
+  http_monitors: SubscriptionUsageItemResponse
+  heartbeat_monitors: SubscriptionUsageItemResponse
+  status_pages: SubscriptionUsageItemResponse
+}
+
+export async function getSubscription(): Promise<SubscriptionResponse> {
+  return apiFetch<SubscriptionResponse>('/subscription')
+}
+
+export async function getSubscriptionUsage(): Promise<SubscriptionUsageResponse> {
+  return apiFetch<SubscriptionUsageResponse>('/subscription/usage')
+}
+
+export async function getSubscriptionPlans(): Promise<{ plans: SubscriptionEntitlements[] }> {
+  return apiFetch<{ plans: SubscriptionEntitlements[] }>('/subscription/plans')
+}
+
 

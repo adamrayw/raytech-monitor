@@ -20,10 +20,12 @@ import {
 import {
   getEmailHistory,
   getNotificationPreferences,
+  getSubscription,
   sendTestEmail,
   updateNotificationPreferences,
   type EmailDeliveryItem,
   type NotificationPreferences,
+  type SubscriptionResponse,
   type User,
 } from '@/lib/api'
 import { formatAbsoluteTime, formatRelativeTime } from '@/lib/format'
@@ -39,6 +41,7 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [prefs, setPrefs] = useState<NotificationPreferences | null>(null)
+  const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null)
 
   // Test email state
   const [sendingTest, setSendingTest] = useState(false)
@@ -81,6 +84,7 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
   useEffect(() => {
     loadPreferences()
     loadHistory()
+    getSubscription().then(setSubscription).catch(() => {})
   }, [loadPreferences, loadHistory])
 
   // Cooldown countdown
@@ -171,6 +175,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
     )
   }
 
+  const isPro = subscription?.plan === 'pro' || subscription?.legacy_override === true
+  const emailEntitled = subscription?.entitlements?.email_alerts ?? isPro
   const isMasterEnabled = prefs.email_enabled
 
   return (
@@ -190,6 +196,45 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
           Billing &amp; Plan
         </button>
       </div>
+
+      {/* Pro Email Alert Entitlement Notice */}
+      {!emailEntitled && (
+        <div
+          style={{
+            background: '#1d1215',
+            border: '1px solid #552b35',
+            borderRadius: 'var(--radius)',
+            padding: '14px 18px',
+            marginBottom: 20,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 16,
+          }}
+        >
+          <div>
+            <strong style={{ color: 'var(--red)', display: 'block', fontSize: 13, marginBottom: 3 }}>
+              Email Alerts are a Pro Plan Feature
+            </strong>
+            <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
+              In-app notifications remain fully active on your Free plan. Upgrade to Pro to receive instant transactional email alerts upon service downtime, recovery, and certificate expiration.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => router.push('/settings/billing')}
+            className="primary-button"
+            style={{
+              flexShrink: 0,
+              fontSize: 12,
+              padding: '8px 14px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            View Plans
+          </button>
+        </div>
+      )}
 
       {/* Test Mode Banner */}
       {prefs.test_mode && (
@@ -292,11 +337,18 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
               emails will be sent. In-app notifications remain active.
             </small>
           </div>
-          <label className="ssl-switch" aria-label="Toggle master email alerts">
+          <label className="ssl-switch" aria-label="Toggle master email alerts" title={!emailEntitled ? 'Pro plan required' : undefined}>
             <input
               type="checkbox"
-              checked={isMasterEnabled}
-              onChange={() => handleToggle('email_enabled')}
+              checked={isMasterEnabled && emailEntitled}
+              disabled={!emailEntitled || saving}
+              onChange={() => {
+                if (!emailEntitled) {
+                  onShowToast('Email alerts require the Pro plan. Please upgrade at Settings > Billing.')
+                  return
+                }
+                handleToggle('email_enabled')
+              }}
             />
             <span className="ssl-slider" />
           </label>
@@ -467,7 +519,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
             className="primary-button"
             style={{ minWidth: 140 }}
             onClick={handleSendTest}
-            disabled={sendingTest || cooldown > 0}
+            disabled={sendingTest || cooldown > 0 || !emailEntitled}
+            title={!emailEntitled ? 'Pro plan required to send alert emails' : undefined}
           >
             {sendingTest ? (
               <>

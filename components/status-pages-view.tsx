@@ -31,7 +31,11 @@ import {
   type Monitor,
   type StatusPage,
   type StatusPageMonitorItem,
+  type SubscriptionResponse,
+  type SubscriptionUsageResponse,
   type User,
+  getSubscription,
+  getSubscriptionUsage,
 } from '@/lib/api'
 import { formatRelativeTime } from '@/lib/format'
 
@@ -54,6 +58,8 @@ export default function StatusPagesView({ user, onShowToast }: StatusPagesViewPr
   const [pages, setPages] = useState<StatusPage[]>([])
   const [monitors, setMonitors] = useState<Monitor[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [subscription, setSubscription] = useState<SubscriptionResponse | null>(null)
+  const [usage, setUsage] = useState<SubscriptionUsageResponse | null>(null)
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false)
@@ -90,6 +96,8 @@ export default function StatusPagesView({ user, onShowToast }: StatusPagesViewPr
 
   useEffect(() => {
     loadData()
+    getSubscription().then(setSubscription).catch(() => {})
+    getSubscriptionUsage().then(setUsage).catch(() => {})
   }, [loadData])
 
   const openCreateModal = () => {
@@ -498,6 +506,47 @@ export default function StatusPagesView({ user, onShowToast }: StatusPagesViewPr
               </div>
             )}
 
+            {/* Quota reached notice */}
+            {!editingPageId && pages.length >= (usage?.status_pages?.limit ?? (subscription?.plan === 'pro' ? 5 : 1)) && (
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius)',
+                  background: '#1d1215',
+                  border: '1px solid #552b35',
+                  marginBottom: 16,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  fontSize: 12,
+                }}
+              >
+                <div>
+                  <strong style={{ color: 'var(--red)', display: 'block', marginBottom: 2 }}>
+                    You've reached your {subscription?.plan === 'pro' ? 'Pro' : 'Free'} plan limit of{' '}
+                    {usage?.status_pages?.limit ?? (subscription?.plan === 'pro' ? 5 : 1)} Public Status Page
+                    {(usage?.status_pages?.limit ?? 1) > 1 ? 's' : ''}.
+                  </strong>
+                  <span style={{ color: 'var(--muted)', fontSize: 11 }}>
+                    Upgrade to Pro to publish up to 5 public status pages.
+                  </span>
+                </div>
+                <a
+                  href="/settings/billing"
+                  className="primary-button"
+                  style={{
+                    fontSize: 11,
+                    padding: '6px 12px',
+                    whiteSpace: 'nowrap',
+                    textDecoration: 'none',
+                  }}
+                >
+                  View Plans
+                </a>
+              </div>
+            )}
+
             {/* Name */}
             <div className="form-field">
               <label>Page Name</label>
@@ -695,13 +744,20 @@ export default function StatusPagesView({ user, onShowToast }: StatusPagesViewPr
               <button
                 type="submit"
                 className="primary-button"
-                disabled={submitting}
+                disabled={
+                  submitting ||
+                  (!editingPageId &&
+                    pages.length >= (usage?.status_pages?.limit ?? (subscription?.plan === 'pro' ? 5 : 1)))
+                }
               >
                 {submitting ? (
                   <>
                     <RefreshCw size={14} className="spin" />
                     Saving...
                   </>
+                ) : !editingPageId &&
+                  pages.length >= (usage?.status_pages?.limit ?? (subscription?.plan === 'pro' ? 5 : 1)) ? (
+                  'Limit Reached'
                 ) : editingPageId ? (
                   'Save Changes'
                 ) : (
