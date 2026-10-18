@@ -88,25 +88,39 @@ export default function PublicStatusPageClient({ slug }: PublicStatusPageProps) 
   } | null>(null)
 
   const isMountedRef = useRef(true)
+  const requestIdRef = useRef(0)
 
-  const fetchStatus = useCallback(
+  const refreshAllData = useCallback(
     async (isPolling = false) => {
+      const currentRequestId = ++requestIdRef.current
       try {
         if (!isPolling) setError(null)
+
         const pageData = await getPublicStatusPage(slug)
-        if (!isMountedRef.current) return
+        if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return
+
         setPage(pageData)
         setNotFound(false)
         setLastRefreshed(new Date())
+
+        // Fetch incidents and history in parallel, synchronized with page status
+        const [histData, incData] = await Promise.all([
+          getPublicStatusHistory(slug).catch(() => ({ services: [], range: '30d' })),
+          getPublicStatusIncidents(slug, 20).catch(() => ({ items: [], count: 0 })),
+        ])
+
+        if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return
+        setHistory(histData.services)
+        setIncidents(incData.items)
       } catch (err: any) {
-        if (!isMountedRef.current) return
+        if (!isMountedRef.current || currentRequestId !== requestIdRef.current) return
         if (err?.status === 404) {
           setNotFound(true)
         } else if (!isPolling) {
           setError(err?.message || 'Unable to connect to status service.')
         }
       } finally {
-        if (isMountedRef.current && !isPolling) {
+        if (isMountedRef.current && !isPolling && currentRequestId === requestIdRef.current) {
           setLoading(false)
         }
       }
@@ -114,52 +128,28 @@ export default function PublicStatusPageClient({ slug }: PublicStatusPageProps) 
     [slug],
   )
 
-  const fetchHistoryAndIncidents = useCallback(async () => {
-    try {
-      const [histData, incData] = await Promise.all([
-        getPublicStatusHistory(slug).catch(() => ({ services: [], range: '30d' })),
-        getPublicStatusIncidents(slug, 20).catch(() => ({ items: [], count: 0 })),
-      ])
-      if (!isMountedRef.current) return
-      setHistory(histData.services)
-      setIncidents(incData.items)
-    } catch {
-      // Non-blocking
-    }
-  }, [slug])
-
   useEffect(() => {
     isMountedRef.current = true
-    fetchStatus(false)
-    fetchHistoryAndIncidents()
+    refreshAllData(false)
 
-    // 30s live status poll
-    const statusInterval = setInterval(() => {
+    // Unified 30s poll keeping status and incidents synchronized
+    const pollInterval = setInterval(() => {
       if (!document.hidden) {
-        fetchStatus(true)
+        refreshAllData(true)
       }
     }, 30000)
 
-    // 60s incident poll
-    const incidentInterval = setInterval(() => {
-      if (!document.hidden) {
-        fetchHistoryAndIncidents()
-      }
-    }, 60000)
-
     const onFocus = () => {
-      fetchStatus(true)
-      fetchHistoryAndIncidents()
+      refreshAllData(true)
     }
     window.addEventListener('focus', onFocus)
 
     return () => {
       isMountedRef.current = false
-      clearInterval(statusInterval)
-      clearInterval(incidentInterval)
+      clearInterval(pollInterval)
       window.removeEventListener('focus', onFocus)
     }
-  }, [fetchStatus, fetchHistoryAndIncidents])
+  }, [refreshAllData])
 
   if (loading) {
     return (
@@ -231,7 +221,7 @@ export default function PublicStatusPageClient({ slug }: PublicStatusPageProps) 
           <div className="error-banner">
             <AlertTriangle size={16} />
             <span>{error || 'Unable to retrieve service health.'}</span>
-            <button type="button" onClick={() => fetchStatus(false)}>
+            <button type="button" onClick={() => refreshAllData(false)}>
               Retry
             </button>
           </div>
@@ -563,7 +553,7 @@ export default function PublicStatusPageClient({ slug }: PublicStatusPageProps) 
                 </div>
               ) : (
                 incidents.map((inc, iIdx) => {
-                  const isResolved = inc.status === 'resolved'
+                  const isResolved = inc.status === 'resolved' || inc.status === 'closed'
                   return (
                     <div
                       key={inc.id}
@@ -607,7 +597,7 @@ export default function PublicStatusPageClient({ slug }: PublicStatusPageProps) 
                             border: `1px solid ${isResolved ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
                           }}
                         >
-                          {inc.status}
+                          {isResolved ? (inc.status === 'closed' ? 'CLOSED' : 'RESOLVED') : 'OPEN'}
                         </span>
                       </div>
 
