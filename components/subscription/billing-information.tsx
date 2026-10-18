@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { CreditCard, FileText, Info } from 'lucide-react'
+import { CreditCard, FileText, Info, ShieldCheck } from 'lucide-react'
 import { BillingSummary } from '@/lib/subscription/types'
 
 interface BillingInformationProps {
@@ -9,6 +9,8 @@ interface BillingInformationProps {
 }
 
 export function BillingInformation({ summary }: BillingInformationProps) {
+  const hasInvoices = summary.invoicesCount && summary.invoicesCount > 0
+
   return (
     <section className="border border-[var(--line-bright)] bg-[var(--panel)] p-5 md:p-6 rounded-[var(--radius)]">
       <div className="mb-5">
@@ -19,7 +21,7 @@ export function BillingInformation({ summary }: BillingInformationProps) {
           Billing Information
         </h4>
         <p className="text-xs text-[var(--muted)] m-0 mt-1">
-          Payment method, invoicing details, and billing history.
+          Payment method, invoicing details, and gateway configuration.
         </p>
       </div>
 
@@ -32,10 +34,12 @@ export function BillingInformation({ summary }: BillingInformationProps) {
             </span>
           </div>
           <p className="text-xs text-[var(--text)] font-medium m-0">
-            {summary.paymentMethod || 'Not required'}
+            {summary.paymentMethod || 'Xendit Sandbox'}
           </p>
           <span className="text-[11px] text-[var(--muted)] mt-1 block">
-            Free tier requires no payment method on file.
+            {summary.planId === 'pro'
+              ? 'One-time checkout via Xendit (QRIS, VA, E-Wallet).'
+              : 'Free tier requires no payment method on file.'}
           </span>
         </div>
 
@@ -47,10 +51,10 @@ export function BillingInformation({ summary }: BillingInformationProps) {
             </span>
           </div>
           <p className="text-xs text-[var(--text)] font-medium m-0">
-            {summary.billingCycle || 'Not applicable'}
+            {summary.billingCycle || '30-Day Pass'}
           </p>
           <span className="text-[11px] text-[var(--muted)] mt-1 block">
-            Renewal date: {summary.renewalDate || 'None (Free plan)'}
+            Expiration: {summary.renewalDate || 'None (Free plan)'}
           </span>
         </div>
 
@@ -58,22 +62,26 @@ export function BillingInformation({ summary }: BillingInformationProps) {
           <div className="flex items-center gap-2 mb-2 text-[var(--muted)]">
             <FileText size={14} />
             <span className="font-mono text-[10px] uppercase tracking-wider">
-              INVOICES
+              INVOICES &amp; ORDERS
             </span>
           </div>
           <p className="text-xs text-[var(--text)] font-medium m-0">
-            No invoices yet
+            {hasInvoices
+              ? `${summary.invoicesCount} payment record${summary.invoicesCount! > 1 ? 's' : ''}`
+              : 'No invoices yet'}
           </p>
           <span className="text-[11px] text-[var(--muted)] mt-1 block">
-            Receipts and tax invoices will appear here once billing is active.
+            {hasInvoices
+              ? 'View transaction details in the billing history table below.'
+              : 'Order records will appear below after checkout.'}
           </span>
         </div>
       </div>
 
       <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/40 text-xs text-[var(--muted)]">
-        <Info size={14} className="shrink-0 text-[var(--cyan)] mt-0.5" />
+        <ShieldCheck size={15} className="shrink-0 text-[var(--cyan)] mt-0.5" />
         <p className="m-0 leading-relaxed text-[11px]">
-          Raytech Monitor is currently operating on public beta infrastructure. Self-serve payment gateways (Midtrans, Stripe, Virtual Accounts) will be introduced in an upcoming release without interrupting your existing monitors.
+          Raytech Monitor currently processes payments through Xendit Sandbox (Test Mode). Payment methods including QRIS, Virtual Accounts (BCA, Mandiri, BNI, BRI), and E-Wallets are supported for simulation. Payments grant 30 days of Pro access without recurring automatic card charges.
         </p>
       </div>
     </section>

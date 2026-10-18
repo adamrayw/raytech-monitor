@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { ArrowUpRight, CheckCircle2, Shield } from 'lucide-react'
+import { ArrowUpRight, CheckCircle2, Clock, Shield } from 'lucide-react'
 import { SubscriptionPlan } from '@/lib/subscription/types'
 
 interface CurrentPlanProps {
@@ -9,10 +9,32 @@ interface CurrentPlanProps {
   onUpgrade: () => void
   legacyOverride?: boolean
   status?: string
+  currentPeriodEnd?: string | null
 }
 
-export function CurrentPlan({ plan, onUpgrade, legacyOverride, status = 'active' }: CurrentPlanProps) {
+export function CurrentPlan({
+  plan,
+  onUpgrade,
+  legacyOverride,
+  status = 'active',
+  currentPeriodEnd,
+}: CurrentPlanProps) {
   const isPro = plan.id === 'pro'
+
+  // Calculate days remaining if Pro and currentPeriodEnd is provided
+  let daysRemaining: number | null = null
+  let isExpiringSoon = false
+  if (isPro && currentPeriodEnd) {
+    try {
+      const diffMs = new Date(currentPeriodEnd).getTime() - Date.now()
+      daysRemaining = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)))
+      if (daysRemaining <= 7) {
+        isExpiringSoon = true
+      }
+    } catch {
+      daysRemaining = null
+    }
+  }
 
   return (
     <section className="border border-[var(--line-bright)] bg-[var(--panel)] p-5 md:p-6 rounded-[var(--radius)]">
@@ -23,12 +45,18 @@ export function CurrentPlan({ plan, onUpgrade, legacyOverride, status = 'active'
               CURRENT PLAN
             </span>
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[10px] font-mono tracking-wider bg-[var(--panel-2)] border border-[var(--line-bright)] text-[var(--muted)]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
+              <span className={`w-1.5 h-1.5 rounded-full ${status === 'active' ? 'bg-[var(--green)]' : 'bg-amber-400'}`} />
               {status.toUpperCase()}
             </span>
             {legacyOverride && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[10px] font-mono tracking-wider bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)]">
                 LEGACY OVERRIDE
+              </span>
+            )}
+            {isExpiringSoon && daysRemaining !== null && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] text-[10px] font-mono tracking-wider bg-amber-500/10 border border-amber-500/30 text-amber-400">
+                <Clock size={11} />
+                EXPIRING IN {daysRemaining} DAY{daysRemaining !== 1 ? 'S' : ''}
               </span>
             )}
           </div>
@@ -38,7 +66,7 @@ export function CurrentPlan({ plan, onUpgrade, legacyOverride, status = 'active'
             </h3>
             <span className="font-mono text-sm text-[var(--muted)]">
               {plan.priceDisplay}
-              <span className="text-xs text-[var(--faint)]"> {isPro ? '/ month' : 'forever'}</span>
+              <span className="text-xs text-[var(--faint)]"> {isPro ? '/ 30 days' : 'forever'}</span>
             </span>
           </div>
           <p className="text-xs text-[var(--muted)] mt-1 mb-0 max-w-lg">
@@ -57,9 +85,20 @@ export function CurrentPlan({ plan, onUpgrade, legacyOverride, status = 'active'
               <ArrowUpRight size={14} />
             </button>
           ) : (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)]">
-              <CheckCircle2 size={13} />
-              <span>Pro Plan Active</span>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)]">
+                <CheckCircle2 size={13} />
+                <span>Pro Plan Active</span>
+              </div>
+              <button
+                type="button"
+                onClick={onUpgrade}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line)] hover:border-[var(--line-bright)] bg-transparent transition-colors cursor-pointer"
+                title="Extend Pro subscription by another 30 days"
+              >
+                <span>Extend (+30d)</span>
+                <ArrowUpRight size={12} />
+              </button>
             </div>
           )}
         </div>
@@ -84,18 +123,22 @@ export function CurrentPlan({ plan, onUpgrade, legacyOverride, status = 'active'
         </div>
         <div>
           <span className="block font-mono text-[10px] text-[var(--muted)] tracking-wider uppercase mb-1">
-            Billing Frequency
+            Access Duration
           </span>
           <span className="font-mono text-xs text-[var(--text)]">
-            {isPro ? 'Monthly (Beta)' : 'Free forever'}
+            {isPro
+              ? currentPeriodEnd
+                ? `Active until ${new Date(currentPeriodEnd).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                : '30 Days Pass'
+              : 'Free forever'}
           </span>
         </div>
         <div>
           <span className="block font-mono text-[10px] text-[var(--muted)] tracking-wider uppercase mb-1">
-            Payment Method
+            Payment Provider
           </span>
           <span className="font-mono text-xs text-[var(--muted)]">
-            {isPro ? 'Not configured' : 'Not required'}
+            {isPro ? 'Xendit Sandbox' : 'Not required'}
           </span>
         </div>
       </div>

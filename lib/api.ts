@@ -830,4 +830,69 @@ export async function getSubscriptionPlans(): Promise<{ plans: SubscriptionEntit
   return apiFetch<{ plans: SubscriptionEntitlements[] }>('/subscription/plans')
 }
 
+// ----------------------------------------------------
+// Billing & Payment Gateways API (Xendit Sandbox)
+// ----------------------------------------------------
+
+export interface PaymentTransactionItem {
+  id: number
+  external_id: string
+  plan: string
+  amount: number
+  currency: string
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELED'
+  payment_method: string | null
+  payment_channel: string | null
+  checkout_url: string | null
+  expires_at: string | null
+  paid_at: string | null
+  created_at: string
+}
+
+export interface CheckoutSessionResponse {
+  transaction_id: number
+  external_id: string
+  checkout_url: string
+  amount: number
+  currency: string
+  status: string
+  expires_at: string | null
+}
+
+export interface TransactionStatusResponse {
+  id: number
+  external_id: string
+  status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELED'
+  plan: string
+  amount: number
+  currency: string
+  paid_at: string | null
+  is_pro_active: boolean
+}
+
+export async function createCheckoutSession(
+  plan = 'pro',
+): Promise<CheckoutSessionResponse> {
+  return apiFetch<CheckoutSessionResponse>('/billing/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ plan }),
+  })
+}
+
+export async function getBillingTransactions(
+  limit = 20,
+  offset = 0,
+): Promise<{ items: PaymentTransactionItem[]; count: number }> {
+  return apiFetch<{ items: PaymentTransactionItem[]; count: number }>(
+    `/billing/transactions?limit=${limit}&offset=${offset}`,
+  )
+}
+
+export async function getTransactionStatus(
+  id: number | string,
+): Promise<TransactionStatusResponse> {
+  return apiFetch<TransactionStatusResponse>(`/billing/transactions/${id}/status`)
+}
+
+
 

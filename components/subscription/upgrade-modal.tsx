@@ -1,46 +1,75 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
-import { Check, Sparkles, X, Clock, ShieldCheck } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { Check, Sparkles, X, ShieldCheck, Loader2, AlertCircle, ArrowUpRight } from 'lucide-react'
 import { PRO_PLAN } from '@/lib/subscription/plans'
+import { createCheckoutSession } from '@/lib/api'
 
 interface UpgradeModalProps {
   isOpen: boolean
   onClose: () => void
-  onNotifyWaitlist?: () => void
+  onSuccessRedirect?: (checkoutUrl: string) => void
 }
 
 export function UpgradeModal({
   isOpen,
   onClose,
-  onNotifyWaitlist,
+  onSuccessRedirect,
 }: UpgradeModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      if (e.key === 'Escape' && isOpen && !loading) {
         onClose()
       }
     }
     if (isOpen) {
       document.body.style.overflow = 'hidden'
       window.addEventListener('keydown', handleKeyDown)
+      setError(null)
+      setLoading(false)
     }
     return () => {
       document.body.style.overflow = ''
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isOpen, onClose])
+  }, [isOpen, onClose, loading])
 
   if (!isOpen) return null
+
+  const handleProceedToCheckout = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const session = await createCheckoutSession('pro')
+      if (session && session.checkout_url) {
+        if (onSuccessRedirect) {
+          onSuccessRedirect(session.checkout_url)
+        }
+        // Redirect browser to Xendit-hosted checkout
+        window.location.href = session.checkout_url
+      } else {
+        throw new Error('Received invalid checkout session from payment gateway.')
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unable to initialize checkout. Please check your network and try again.'
+      setError(msg)
+      setLoading(false)
+    }
+  }
 
   return (
     <div
       className="modal-backdrop"
       role="presentation"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget && !loading) onClose()
       }}
     >
       <div
@@ -56,14 +85,17 @@ export function UpgradeModal({
             <div className="flex items-center gap-1.5 mb-1">
               <span className="font-mono text-[9px] tracking-widest px-2 py-0.5 rounded-[2px] bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)] uppercase">
                 <Sparkles size={9} className="inline mr-1" />
-                UPGRADE PREVIEW
+                UPGRADE TO PRO
+              </span>
+              <span className="font-mono text-[9px] tracking-widest px-2 py-0.5 rounded-[2px] bg-amber-500/10 border border-amber-500/30 text-amber-400 uppercase">
+                SANDBOX / TEST MODE
               </span>
             </div>
             <h3
               id="upgrade-modal-title"
               className="text-lg font-medium text-[var(--text)] m-0"
             >
-              Upgrade to Pro
+              Confirm Pro Subscription
             </h3>
             <p className="text-xs text-[var(--muted)] m-0 mt-0.5">
               Unlock higher monitoring capacity and advanced production reliability.
@@ -73,8 +105,9 @@ export function UpgradeModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={loading}
             aria-label="Close modal"
-            className="p-1 rounded text-[var(--muted)] hover:text-[var(--text)] transition-colors bg-transparent border-0 cursor-pointer"
+            className="p-1 rounded text-[var(--muted)] hover:text-[var(--text)] transition-colors bg-transparent border-0 cursor-pointer disabled:opacity-40"
           >
             <X size={18} />
           </button>
@@ -87,7 +120,7 @@ export function UpgradeModal({
               {PRO_PLAN.name} Plan
             </span>
             <span className="text-xs text-[var(--muted)]">
-              Full developer monitoring suite
+              30 days full Pro access • One-time payment
             </span>
           </div>
           <div className="text-right">
@@ -95,7 +128,7 @@ export function UpgradeModal({
               {PRO_PLAN.priceDisplay}
             </span>
             <span className="font-mono text-xs text-[var(--muted)] block">
-              {PRO_PLAN.billingPeriod}
+              / 30 days
             </span>
           </div>
         </div>
@@ -133,39 +166,58 @@ export function UpgradeModal({
           </div>
         </div>
 
-        {/* Notice of Beta / Coming Soon */}
+        {/* Payment Security & Details Box */}
         <div className="mb-6 p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60 text-xs text-[var(--muted)] flex items-start gap-2.5">
-          <Clock size={15} className="text-[var(--cyan)] shrink-0 mt-0.5" />
-          <div className="leading-relaxed">
-            <strong className="text-[var(--text)] block text-[11px] mb-0.5">
-              Self-serve billing is coming soon
+          <ShieldCheck size={16} className="text-[var(--cyan)] shrink-0 mt-0.5" />
+          <div className="leading-relaxed text-[11px]">
+            <strong className="text-[var(--text)] block mb-0.5">
+              Secure Xendit Checkout
             </strong>
-            <span className="text-[11px]">
-              Online payment gateways and automated subscription billing are currently in final development. No charges will be made to your account today.
+            <span>
+              One-time payment of Rp49,000 for 30 days of Pro access. No recurring debit, no saved card credentials. You will be redirected to Xendit to complete payment via QRIS, Virtual Account, or E-Wallet.
             </span>
           </div>
         </div>
+
+        {/* Error message */}
+        {error && (
+          <div className="mb-4 p-3 rounded-[var(--radius)] border border-[#552b35] bg-[#1d1215] text-xs text-[var(--red)] flex items-start gap-2">
+            <AlertCircle size={15} className="shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <strong>Checkout error: </strong>
+              <span>{error}</span>
+            </div>
+          </div>
+        )}
 
         {/* Modal Actions */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-[var(--line)]">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-[var(--radius)] text-xs text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] bg-transparent transition-colors"
+            disabled={loading}
+            className="px-4 py-2 rounded-[var(--radius)] text-xs text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] bg-transparent transition-colors cursor-pointer disabled:opacity-50"
           >
-            Maybe Later
+            Cancel
           </button>
 
           <button
             type="button"
-            onClick={() => {
-              if (onNotifyWaitlist) onNotifyWaitlist()
-              onClose()
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium text-[var(--cyan)] bg-[var(--cyan)]/10 border border-[var(--cyan)]/40 hover:bg-[var(--cyan)]/20 transition-colors"
+            onClick={handleProceedToCheckout}
+            disabled={loading}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors cursor-pointer disabled:opacity-75 disabled:cursor-wait"
           >
-            <ShieldCheck size={13} />
-            <span>Coming Soon</span>
+            {loading ? (
+              <>
+                <Loader2 size={13} className="animate-spin" />
+                <span>Redirecting to Xendit...</span>
+              </>
+            ) : (
+              <>
+                <span>Continue to Payment</span>
+                <ArrowUpRight size={14} />
+              </>
+            )}
           </button>
         </div>
       </div>
