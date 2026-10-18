@@ -6,6 +6,7 @@ import {
   Activity,
   Bell,
   Check,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   Clock3,
@@ -558,56 +559,46 @@ function NotificationPanel({
   onReadAll: () => void
   onOpenSettings?: () => void
 }) {
+  const unreadCount = notices.filter((n) => !n.is_read).length
+
   return (
     <div className="notification-panel">
       <div className="panel-head">
-        <strong>Notifications</strong>
-        <button type="button" onClick={onReadAll}>
-          Mark all as read
-        </button>
-      </div>
-      {notices.length ? (
-        notices.map((n) => (
-          <button
-            type="button"
-            key={n.id}
-            className={`notice ${n.is_read ? '' : 'unread'}`}
-            onClick={() => onRead(n)}
-          >
-            <span className="notice-indicator" />
-            <span>
-              <strong>{n.title}</strong>
-              <small>{n.message}</small>
-              <em>{formatRelativeTime(n.created_at)}</em>
-            </span>
+        <strong>
+          Notifications {unreadCount > 0 && <span style={{ color: 'var(--cyan)', fontSize: 11 }}>({unreadCount})</span>}
+        </strong>
+        {unreadCount > 0 && (
+          <button type="button" onClick={onReadAll}>
+            Mark all as read
           </button>
-        ))
-      ) : (
-        <p className="panel-empty">No notifications</p>
-      )}
+        )}
+      </div>
+
+      <div className="notification-panel-body">
+        {notices.length ? (
+          notices.map((n) => (
+            <button
+              type="button"
+              key={n.id}
+              className={`notice ${n.is_read ? '' : 'unread'}`}
+              onClick={() => onRead(n)}
+            >
+              <span className="notice-indicator" />
+              <span>
+                <strong>{n.title}</strong>
+                <small>{n.message}</small>
+                <em>{formatRelativeTime(n.created_at)}</em>
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="panel-empty">No notifications</p>
+        )}
+      </div>
+
       {onOpenSettings && (
-        <div
-          style={{
-            borderTop: '1px solid var(--border)',
-            padding: '10px 14px',
-            background: 'rgba(0, 0, 0, 0.15)',
-          }}
-        >
-          <button
-            type="button"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'transparent',
-              border: 0,
-              color: 'var(--cyan)',
-              fontSize: 11,
-              cursor: 'pointer',
-              padding: 0,
-            }}
-            onClick={onOpenSettings}
-          >
+        <div className="notification-panel-foot">
+          <button type="button" onClick={onOpenSettings}>
             <Sliders size={12} />
             Email notification settings &rarr;
           </button>
@@ -2040,13 +2031,38 @@ function Detail({
   const [checks, setChecks] = useState<MonitorCheck[]>([])
   const [checksLoading, setChecksLoading] = useState(true)
   const [checksError, setChecksError] = useState('')
+  const [checksPage, setChecksPage] = useState(1)
 
   // Heartbeat monitoring state
   const [hbEvents, setHbEvents] = useState<HeartbeatEvent[]>([])
   const [hbEventsLoading, setHbEventsLoading] = useState(false)
   const [hbEventsError, setHbEventsError] = useState('')
+  const [hbEventsPage, setHbEventsPage] = useState(1)
   const [rotatedToken, setRotatedToken] = useState<string | null>(null)
   const [rotatingToken, setRotatingToken] = useState(false)
+
+  const CHECKS_PER_PAGE = 10
+
+  const checksTotalPages = Math.max(1, Math.ceil(checks.length / CHECKS_PER_PAGE))
+  const paginatedChecks = useMemo(() => {
+    const start = (checksPage - 1) * CHECKS_PER_PAGE
+    return checks.slice(start, start + CHECKS_PER_PAGE)
+  }, [checks, checksPage])
+  const checksStartIndex = checks.length === 0 ? 0 : (checksPage - 1) * CHECKS_PER_PAGE + 1
+  const checksEndIndex = Math.min(checks.length, checksPage * CHECKS_PER_PAGE)
+
+  const hbTotalPages = Math.max(1, Math.ceil(hbEvents.length / CHECKS_PER_PAGE))
+  const paginatedHbEvents = useMemo(() => {
+    const start = (hbEventsPage - 1) * CHECKS_PER_PAGE
+    return hbEvents.slice(start, start + CHECKS_PER_PAGE)
+  }, [hbEvents, hbEventsPage])
+  const hbStartIndex = hbEvents.length === 0 ? 0 : (hbEventsPage - 1) * CHECKS_PER_PAGE + 1
+  const hbEndIndex = Math.min(hbEvents.length, hbEventsPage * CHECKS_PER_PAGE)
+
+  useEffect(() => {
+    setChecksPage(1)
+    setHbEventsPage(1)
+  }, [id])
 
   // Incidents for this monitor
   const [incidents, setIncidents] = useState<Incident[]>([])
@@ -2695,7 +2711,7 @@ function Detail({
                   <span>IP / ORIGIN</span>
                   <span>RESULT</span>
                 </div>
-                {hbEvents.map((ev) => {
+                {paginatedHbEvents.map((ev) => {
                   const meta = hbEventMeta[ev.event_type] || {
                     label: ev.event_type,
                     result: ev.event_type,
@@ -2717,6 +2733,38 @@ function Detail({
                     </div>
                   )
                 })}
+
+                {/* Pagination Controls */}
+                {hbEvents.length > CHECKS_PER_PAGE && (
+                  <div className="table-pagination">
+                    <span className="table-pagination-info">
+                      Showing {hbStartIndex}–{hbEndIndex} of {hbEvents.length} events
+                    </span>
+                    <div className="table-pagination-controls">
+                      <button
+                        type="button"
+                        className="table-pagination-btn"
+                        disabled={hbEventsPage <= 1}
+                        onClick={() => setHbEventsPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft size={12} />
+                        Prev
+                      </button>
+                      <span className="table-pagination-page">
+                        {hbEventsPage} / {hbTotalPages}
+                      </span>
+                      <button
+                        type="button"
+                        className="table-pagination-btn"
+                        disabled={hbEventsPage >= hbTotalPages}
+                        onClick={() => setHbEventsPage((p) => Math.min(hbTotalPages, p + 1))}
+                      >
+                        Next
+                        <ChevronRight size={12} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <Empty
@@ -3129,7 +3177,7 @@ function Detail({
                   <span>RESPONSE</span>
                   <span>RESULT</span>
                 </div>
-                {checks.map((chk) => (
+                {paginatedChecks.map((chk) => (
                   <div key={chk.id} className="check-item-row">
                     <span title={formatAbsoluteTime(chk.checked_at)} className="mono">
                       {formatTimeWithSeconds(chk.checked_at)}
@@ -3149,6 +3197,38 @@ function Detail({
                     </div>
                   </div>
                 ))}
+
+                {/* Pagination Controls */}
+                {checks.length > CHECKS_PER_PAGE && (
+                  <div className="table-pagination">
+                    <span className="table-pagination-info">
+                      Showing {checksStartIndex}–{checksEndIndex} of {checks.length} checks
+                    </span>
+                    <div className="table-pagination-controls">
+                      <button
+                        type="button"
+                        className="table-pagination-btn"
+                        disabled={checksPage <= 1}
+                        onClick={() => setChecksPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft size={12} />
+                        Prev
+                      </button>
+                      <span className="table-pagination-page">
+                        {checksPage} / {checksTotalPages}
+                      </span>
+                      <button
+                        type="button"
+                        className="table-pagination-btn"
+                        disabled={checksPage >= checksTotalPages}
+                        onClick={() => setChecksPage((p) => Math.min(checksTotalPages, p + 1))}
+                      >
+                        Next
+                        <ChevronRight size={12} />
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <Empty
