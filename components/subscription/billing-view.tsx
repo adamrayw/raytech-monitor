@@ -115,7 +115,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
 
     setRedirectNotice({
       type: 'pending',
-      message: 'Memverifikasi status pembayaran dengan gateway Duitku Sandbox...',
+      message: 'Memverifikasi status pembayaran dengan gateway Duitku...',
       checkoutId,
     })
 

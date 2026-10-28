@@ -844,6 +844,30 @@ export async function getSubscriptionPlans(): Promise<{ plans: SubscriptionEntit
 // Billing & Payment Gateways API (Xendit Sandbox)
 // ----------------------------------------------------
 
+export interface PaymentMethodItem {
+  code: string
+  name: string
+  category: 'virtual_account' | 'ewallet' | 'qr' | 'card' | 'retail' | 'paylater' | 'other'
+  category_label: string
+  fee: number
+  total_amount: number
+  image_url: string | null
+  active: boolean
+}
+
+export interface PaymentMethodsCategory {
+  key: string
+  label: string
+}
+
+export interface PaymentMethodsResponse {
+  payment_methods: PaymentMethodItem[]
+  categories: PaymentMethodsCategory[]
+  provider_mode: string
+  base_amount: number
+  currency: string
+}
+
 export interface PaymentTransactionItem {
   id: number
   external_id: string
@@ -853,6 +877,7 @@ export interface PaymentTransactionItem {
   status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELED'
   provider?: string
   provider_mode?: string
+  va_number?: string | null
   qr_string?: string | null
   payment_method: string | null
   payment_channel: string | null
@@ -868,6 +893,9 @@ export interface CheckoutSessionResponse {
   checkout_url: string
   provider?: string
   provider_mode?: string
+  payment_method?: string | null
+  payment_channel?: string | null
+  va_number?: string | null
   qr_string?: string | null
   amount: number
   currency: string
@@ -884,8 +912,18 @@ export interface TransactionStatusResponse {
   currency: string
   provider?: string
   provider_mode?: string
+  payment_method?: string | null
+  payment_channel?: string | null
+  checkout_url?: string | null
+  va_number?: string | null
+  qr_string?: string | null
   paid_at: string | null
   is_pro_active: boolean
+  current_period_end?: string | null
+}
+
+export async function getPaymentMethods(): Promise<PaymentMethodsResponse> {
+  return apiFetch<PaymentMethodsResponse>('/billing/payment-methods')
 }
 
 export async function createCheckoutSession(

@@ -192,7 +192,7 @@ export function BillingHistory({
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
                         {tx.provider === 'duitku'
-                          ? `QRIS • DUITKU ${tx.provider_mode === 'sandbox' ? 'SANDBOX' : ''}`.trim()
+                          ? `DUITKU • ${tx.payment_channel || tx.payment_method || 'PAYMENT'}${tx.provider_mode === 'sandbox' ? ' (SANDBOX)' : ''}`
                           : tx.provider === 'xendit'
                           ? `XENDIT • ${tx.payment_channel || 'CHECKOUT'}`
                           : tx.payment_channel || 'PAYMENT GATEWAY'}
@@ -209,7 +209,7 @@ export function BillingHistory({
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--cyan)] hover:underline"
-                            title="Continue to Xendit Checkout"
+                            title="Continue to Payment"
                           >
                             <span>Resume</span>
                             <ArrowUpRight size={11} />
