@@ -105,17 +105,17 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
     }
   }, [])
 
-  // Handle return flow from Xendit hosted checkout
+  // Handle return flow from gateway redirect (e.g. Duitku returnUrl)
   useEffect(() => {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
-    const checkoutId = params.get('checkout_id')
+    const checkoutId = params.get('checkout_id') || params.get('merchantOrderId')
 
     if (!checkoutId) return
 
     setRedirectNotice({
       type: 'pending',
-      message: 'Verifying payment status with Xendit Sandbox...',
+      message: 'Memverifikasi status pembayaran dengan gateway Duitku Sandbox...',
       checkoutId,
     })
 
@@ -126,14 +126,15 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
       attempts += 1
       try {
         const res = await getTransactionStatus(checkoutId)
-        if (res.status === 'PAID' || res.is_pro_active) {
+        // Strict: ONLY res.status === 'PAID' indicates verified payment!
+        if (res.status === 'PAID') {
           window.clearInterval(pollInterval)
           setRedirectNotice({
             type: 'success',
-            message: 'Payment verified! Your Raytech Monitor Pro subscription is now active for 30 days.',
+            message: 'Pembayaran terverifikasi! Langganan Raytech Monitor Pro Anda telah aktif selama 30 hari.',
             checkoutId,
           })
-          onShowToast('Pro subscription activated successfully!')
+          onShowToast('Langganan Pro berhasil diaktifkan!')
           setRefreshKey((k) => k + 1)
           fetchSubscription()
           fetchTransactions()
@@ -142,7 +143,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           window.clearInterval(pollInterval)
           setRedirectNotice({
             type: 'failed',
-            message: 'Payment was not completed or was cancelled. No charges were made to your account.',
+            message: 'Pembayaran tidak selesai atau dibatalkan. Tidak ada dana yang ditarik dari akun Anda.',
             checkoutId,
           })
           fetchTransactions()
@@ -151,7 +152,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           window.clearInterval(pollInterval)
           setRedirectNotice({
             type: 'expired',
-            message: 'This payment session has expired. You may generate a new checkout anytime.',
+            message: 'Sesi pembayaran ini telah kedaluwarsa. Anda dapat membuat sesi baru kapan saja.',
             checkoutId,
           })
           fetchTransactions()
@@ -160,7 +161,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           window.clearInterval(pollInterval)
           setRedirectNotice({
             type: 'pending',
-            message: 'Payment processing in progress. Xendit is settling your transaction. Your Pro plan will activate automatically upon confirmation.',
+            message: 'Pembayaran masih diproses. Gateway Duitku sedang memproses transaksi Anda. Akun Pro akan aktif otomatis setelah terkonfirmasi.',
             checkoutId,
           })
           fetchTransactions()

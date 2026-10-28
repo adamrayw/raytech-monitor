@@ -10,15 +10,18 @@ import {
   AlertCircle,
   ArrowUpRight,
   QrCode,
-  CreditCard,
   ExternalLink,
   CheckCircle2,
+  Calendar,
 } from 'lucide-react'
 import { PRO_PLAN } from '@/lib/subscription/plans'
 import {
   createCheckoutSession,
   getTransactionStatus,
+  getSubscription,
+  getBillingTransactions,
   CheckoutSessionResponse,
+  SubscriptionResponse,
 } from '@/lib/api'
 
 interface UpgradeModalProps {
@@ -29,23 +32,21 @@ interface UpgradeModalProps {
   checkoutAllowed?: boolean
 }
 
-type ProviderType = 'duitku' | 'xendit'
 type ModalStep = 'select' | 'qris' | 'success'
 
 export function UpgradeModal({
   isOpen,
   onClose,
-  onSuccessRedirect,
   onPaymentSuccess,
   checkoutAllowed = true,
 }: UpgradeModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
-  const [provider, setProvider] = useState<ProviderType>('duitku')
   const [step, setStep] = useState<ModalStep>('select')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [duitkuSession, setDuitkuSession] = useState<CheckoutSessionResponse | null>(null)
   const [pollingAttempts, setPollingAttempts] = useState(0)
+  const [freshSubscription, setFreshSubscription] = useState<SubscriptionResponse | null>(null)
 
   // Reset modal state on open
   useEffect(() => {
@@ -56,6 +57,7 @@ export function UpgradeModal({
       setLoading(false)
       setDuitkuSession(null)
       setPollingAttempts(0)
+      setFreshSubscription(null)
     } else {
       document.body.style.overflow = ''
     }
@@ -76,12 +78,14 @@ export function UpgradeModal({
     }
   }, [isOpen, onClose, loading])
 
-  // Polling for Duitku QRIS payment settlement
+  // Strict Authoritative Polling for Duitku QRIS payment settlement
+  // ONLY transitions to success if backend explicitly returns status === 'PAID'.
+  // MUST NEVER infer payment success from is_pro_active or local timers!
   useEffect(() => {
     if (step !== 'qris' || !duitkuSession?.transaction_id) return
 
     let isMounted = true
-    const maxPollAttempts = 40 // Poll every 3s for up to 2 minutes
+    const maxPollAttempts = 30 // Poll every 5s for up to 150s (2.5 minutes)
 
     const timer = setInterval(async () => {
       try {
@@ -90,17 +94,36 @@ export function UpgradeModal({
 
         setPollingAttempts((prev) => prev + 1)
 
-        if (res.status === 'PAID' || res.is_pro_active) {
+        // Strict requirement: ONLY res.status === 'PAID' means verified payment!
+        if (res.status === 'PAID') {
           clearInterval(timer)
-          setStep('success')
+          // Refetch fresh subscription from backend before showing success screen
+          try {
+            const [subRes] = await Promise.all([
+              getSubscription(),
+              getBillingTransactions(10, 0),
+            ])
+            if (isMounted) {
+              setFreshSubscription(subRes)
+            }
+          } catch {
+            // Keep default display if transient refetch fails
+          }
+          if (isMounted) {
+            setStep('success')
+          }
         } else if (res.status === 'FAILED' || res.status === 'EXPIRED') {
           clearInterval(timer)
-          setError(`Transaksi ${res.status.toLowerCase()}. Silakan coba generate pembayaran baru.`)
+          setError(
+            res.status === 'EXPIRED'
+              ? 'Sesi pembayaran QRIS telah kedaluwarsa. Silakan buat sesi pembayaran baru.'
+              : 'Transaksi dibatalkan atau gagal di gateway pembayaran.'
+          )
         }
       } catch {
-        // Suppress transient poll error
+        // Suppress transient network polling glitch without updating state
       }
-    }, 3000)
+    }, 5000)
 
     return () => {
       isMounted = false
@@ -114,25 +137,14 @@ export function UpgradeModal({
     setLoading(true)
     setError(null)
     try {
-      if (provider === 'duitku') {
-        const session = await createCheckoutSession('pro', 'duitku', 'SP')
-        if (!session || !session.transaction_id) {
-          throw new Error('Gagal mendapatkan respon sesi pembayaran dari gateway Duitku.')
-        }
-        setDuitkuSession(session)
-        setStep('qris')
-        setLoading(false)
-      } else {
-        const session = await createCheckoutSession('pro', 'xendit')
-        if (session && session.checkout_url) {
-          if (onSuccessRedirect) {
-            onSuccessRedirect(session.checkout_url)
-          }
-          window.location.href = session.checkout_url
-        } else {
-          throw new Error('Gagal mengarahkan ke halaman checkout Xendit.')
-        }
+      // Duitku is the only active payment gateway
+      const session = await createCheckoutSession('pro', 'duitku', 'SP')
+      if (!session || !session.transaction_id) {
+        throw new Error('Gagal mendapatkan sesi pembayaran dari gateway Duitku.')
       }
+      setDuitkuSession(session)
+      setStep('qris')
+      setLoading(false)
     } catch (err) {
       const msg =
         err instanceof Error
@@ -184,14 +196,14 @@ export function UpgradeModal({
                 ? 'Langganan Raytech Monitor Pro'
                 : step === 'qris'
                 ? 'Pembayaran QRIS Duitku Sandbox'
-                : 'Pembayaran Berhasil!'}
+                : 'Pembayaran Berhasil Terverifikasi!'}
             </h3>
             <p className="text-xs text-[var(--muted)] m-0 mt-0.5">
               {step === 'select'
                 ? 'Aktifkan kapasitas monitoring penuh untuk sistem produksi Anda.'
                 : step === 'qris'
                 ? 'Pindai kode QRIS di bawah menggunakan simulator Duitku Sandbox.'
-                : 'Langganan Pro Anda telah aktif selama 30 hari.'}
+                : 'Langganan Pro Anda telah diperpanjang selama 30 hari.'}
             </p>
           </div>
 
@@ -206,7 +218,7 @@ export function UpgradeModal({
           </button>
         </div>
 
-        {/* STEP 1: Provider Selection & Plan Overview */}
+        {/* STEP 1: Plan Overview & Gateway Details (Duitku Only) */}
         {step === 'select' && (
           <>
             {/* Pricing Summary Banner */}
@@ -229,60 +241,20 @@ export function UpgradeModal({
               </div>
             </div>
 
-            {/* Provider Selection */}
-            <div className="mb-5">
-              <span className="block font-mono text-[10px] tracking-widest text-[var(--muted)] uppercase mb-2">
-                PILIH METODE PEMBAYARAN GATEWAY
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {/* Duitku QRIS Option */}
-                <button
-                  type="button"
-                  onClick={() => setProvider('duitku')}
-                  className={`p-3 rounded-[var(--radius)] text-left transition-all border cursor-pointer ${
-                    provider === 'duitku'
-                      ? 'border-[var(--cyan)] bg-[var(--cyan)]/10 text-[var(--text)]'
-                      : 'border-[var(--line)] bg-[var(--panel-2)]/40 text-[var(--muted)] hover:border-[var(--line-bright)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--text)]">
-                      <QrCode size={14} className="text-[var(--cyan)]" />
-                      QRIS (Duitku)
-                    </span>
-                    <span className="font-mono text-[8px] px-1.5 py-0.5 rounded bg-[var(--cyan)]/20 text-[var(--cyan)] uppercase">
-                      Official Sandbox
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--muted)] m-0 leading-tight">
-                    Bayar instan via QRIS Duitku Sandbox. Kompatibel dengan simulator reviewer.
-                  </p>
-                </button>
-
-                {/* Xendit Option */}
-                <button
-                  type="button"
-                  onClick={() => setProvider('xendit')}
-                  className={`p-3 rounded-[var(--radius)] text-left transition-all border cursor-pointer ${
-                    provider === 'xendit'
-                      ? 'border-[var(--cyan)] bg-[var(--cyan)]/10 text-[var(--text)]'
-                      : 'border-[var(--line)] bg-[var(--panel-2)]/40 text-[var(--muted)] hover:border-[var(--line-bright)]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--text)]">
-                      <CreditCard size={14} className="text-amber-400" />
-                      Xendit Gateway
-                    </span>
-                    <span className="font-mono text-[8px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 uppercase">
-                      Staging
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[var(--muted)] m-0 leading-tight">
-                    Checkout halaman Xendit Sandbox via Virtual Account dan E-Wallet.
-                  </p>
-                </button>
+            {/* Gateway Info Banner */}
+            <div className="mb-5 p-3 rounded-[var(--radius)] border border-[var(--cyan)]/30 bg-[var(--panel-2)]/60 text-xs">
+              <div className="flex items-center justify-between mb-1">
+                <span className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--text)]">
+                  <QrCode size={14} className="text-[var(--cyan)]" />
+                  Metode Pembayaran: QRIS (Duitku)
+                </span>
+                <span className="font-mono text-[8px] px-1.5 py-0.5 rounded bg-[var(--cyan)]/20 text-[var(--cyan)] uppercase">
+                  Official Sandbox
+                </span>
               </div>
+              <p className="text-[11px] text-[var(--muted)] m-0 leading-relaxed">
+                Pembayaran diproses secara instan melalui gateway resmi Duitku. Pindai kode QRIS dengan aplikasi pembayaran atau uji menggunakan simulator resmi Duitku Sandbox.
+              </p>
             </div>
 
             {/* Key Benefits */}
@@ -370,7 +342,7 @@ export function UpgradeModal({
               )}
             </div>
 
-            {/* Polling Indicator */}
+            {/* Live Polling Indicator */}
             <div className="flex items-center justify-center gap-2 mb-4 text-xs font-mono text-[var(--cyan)]">
               <Loader2 size={13} className="animate-spin" />
               <span>Menunggu pembayaran di Duitku Sandbox...</span>
@@ -394,9 +366,9 @@ export function UpgradeModal({
           </div>
         )}
 
-        {/* STEP 3: Payment Success Celebration */}
+        {/* STEP 3: Payment Success Screen with Authoritative Subscription Expiration */}
         {step === 'success' && (
-          <div className="my-6 text-center py-4">
+          <div className="my-6 text-center py-2">
             <div className="w-14 h-14 rounded-full bg-[var(--green)]/10 border border-[var(--green)]/30 flex items-center justify-center mx-auto mb-3">
               <CheckCircle2 size={32} className="text-[var(--green)]" />
             </div>
@@ -404,10 +376,23 @@ export function UpgradeModal({
               Pembayaran Berhasil Terverifikasi!
             </h4>
             <p className="text-xs text-[var(--muted)] m-0 max-w-sm mx-auto mb-4">
-              Gateway Duitku telah mengonfirmasi pembayaran Anda. Langganan Raytech Monitor Pro aktif untuk 30 hari ke depan.
+              Gateway Duitku telah mengonfirmasi pembayaran Anda. Langganan Pro Anda telah diperpanjang selama 30 hari.
             </p>
-            <div className="p-3 rounded-[var(--radius)] border border-[var(--green)]/20 bg-[var(--green)]/5 text-xs font-mono text-[var(--green)] max-w-xs mx-auto mb-5">
-              Status: ACTIVE (PRO PLAN)
+
+            {/* Authoritative Expiration Box */}
+            <div className="p-3 rounded-[var(--radius)] border border-[var(--green)]/30 bg-[var(--green)]/10 max-w-xs mx-auto mb-5 text-left">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] text-[var(--green)] font-semibold mb-1">
+                <Calendar size={13} />
+                <span>STATUS LANGGANAN: PRO ACTIVE</span>
+              </div>
+              <div className="text-[11px] text-[var(--text)]">
+                <span className="text-[var(--muted)]">Masa Aktif Pro Hingga: </span>
+                <strong className="font-mono text-[var(--green)]">
+                  {freshSubscription?.current_period_end_wib ||
+                    freshSubscription?.current_period_end ||
+                    '30 Hari ke Depan'}
+                </strong>
+              </div>
             </div>
           </div>
         )}
@@ -455,9 +440,7 @@ export function UpgradeModal({
                   <span>Akses Sandbox Terbatas</span>
                 ) : (
                   <>
-                    <span>
-                      {provider === 'duitku' ? 'Lanjut ke QRIS Duitku' : 'Lanjut ke Xendit'}
-                    </span>
+                    <span>Lanjut ke Pembayaran QRIS</span>
                     <ArrowUpRight size={14} />
                   </>
                 )}
