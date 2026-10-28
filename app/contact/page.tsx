@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { LegalShell, OwnerApprovalNotice } from '@/components/legal/legal-shell'
 import { Mail, Globe, Clock, ShieldCheck, MessageSquare } from 'lucide-react'
+import { businessInfo } from '@/lib/business-info'
 
 export const metadata: Metadata = {
   title: 'Kontak & Bantuan Dukungan (Contact / Support)',
@@ -114,10 +115,30 @@ export default function ContactPage() {
         <h2 className="text-lg font-medium text-[var(--text)] border-b border-[var(--line)] pb-2 m-0">
           4. Domisili &amp; Legalitas Perusahaan
         </h2>
-        <OwnerApprovalNotice
-          item="Alamat Kantor Fisik &amp; Nomor Telepon Layanan Pelanggan"
-          description="Alamat kantor perwakilan resmi dan nomor hotline telepon perusahaan menunggu penetapan operasional definitif pemilik platform."
-        />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          <div className="p-4 rounded-[var(--radius)] border border-[var(--line-bright)] bg-[var(--panel)]">
+            <strong className="text-xs font-mono uppercase tracking-wider text-[var(--text)] block mb-1">
+              Alamat Usaha Resmi Terdaftar
+            </strong>
+            <address className="not-italic font-mono text-xs text-[var(--muted)] leading-relaxed">
+              {businessInfo.legalName}<br />
+              {businessInfo.businessAddress}<br />
+              {businessInfo.city}, {businessInfo.province} {businessInfo.postalCode}<br />
+              {businessInfo.country}
+            </address>
+          </div>
+          <div className="p-4 rounded-[var(--radius)] border border-[var(--line-bright)] bg-[var(--panel)]">
+            <strong className="text-xs font-mono uppercase tracking-wider text-[var(--text)] block mb-1">
+              Telepon &amp; Saluran Komunikasi
+            </strong>
+            <p className="font-mono text-xs text-[var(--cyan)] m-0 mb-1">
+              {businessInfo.supportPhone}
+            </p>
+            <p className="text-[11px] text-[var(--faint)] m-0">
+              Layanan administratif dan konfirmasi verifikasi merchant.
+            </p>
+          </div>
+        </div>
       </section>
     </LegalShell>
   )

@@ -191,7 +191,11 @@ export function BillingHistory({
                     {/* Channel / Provider */}
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
-                        {tx.payment_channel ? tx.payment_channel : 'XENDIT CHECKOUT'}
+                        {tx.provider === 'duitku'
+                          ? `QRIS • DUITKU ${tx.provider_mode === 'sandbox' ? 'SANDBOX' : ''}`.trim()
+                          : tx.provider === 'xendit'
+                          ? `XENDIT • ${tx.payment_channel || 'CHECKOUT'}`
+                          : tx.payment_channel || 'PAYMENT GATEWAY'}
                       </span>
                     </td>
 

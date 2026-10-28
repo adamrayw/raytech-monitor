@@ -851,6 +851,9 @@ export interface PaymentTransactionItem {
   amount: number
   currency: string
   status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELED'
+  provider?: string
+  provider_mode?: string
+  qr_string?: string | null
   payment_method: string | null
   payment_channel: string | null
   checkout_url: string | null
@@ -863,6 +866,9 @@ export interface CheckoutSessionResponse {
   transaction_id: number
   external_id: string
   checkout_url: string
+  provider?: string
+  provider_mode?: string
+  qr_string?: string | null
   amount: number
   currency: string
   status: string
@@ -876,16 +882,20 @@ export interface TransactionStatusResponse {
   plan: string
   amount: number
   currency: string
+  provider?: string
+  provider_mode?: string
   paid_at: string | null
   is_pro_active: boolean
 }
 
 export async function createCheckoutSession(
   plan = 'pro',
+  provider = 'duitku',
+  paymentMethod = 'SP',
 ): Promise<CheckoutSessionResponse> {
   return apiFetch<CheckoutSessionResponse>('/billing/checkout', {
     method: 'POST',
-    body: JSON.stringify({ plan }),
+    body: JSON.stringify({ plan, provider, payment_method: paymentMethod }),
   })
 }
 

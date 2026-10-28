@@ -362,6 +362,12 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
       <UpgradeModal
         isOpen={isUpgradeOpen}
         onClose={() => setIsUpgradeOpen(false)}
+        onPaymentSuccess={() => {
+          setIsUpgradeOpen(false)
+          fetchSubscription()
+          fetchTransactions()
+          onShowToast('Pro subscription activated successfully!')
+        }}
         checkoutAllowed={
           subData?.sandbox_checkout_allowed ??
           subData?.billing_summary?.checkout_allowed ??
