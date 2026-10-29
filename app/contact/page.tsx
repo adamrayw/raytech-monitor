@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { LegalShell, OwnerApprovalNotice } from '@/components/legal/legal-shell'
+import { LegalShell } from '@/components/legal/legal-shell'
 import { Mail, Globe, Clock, ShieldCheck, MessageSquare } from 'lucide-react'
 import { businessInfo } from '@/lib/business-info'
 
@@ -87,11 +87,6 @@ export default function ContactPage() {
             * Kami tidak memberikan janji atau klaim layanan pelanggan tatap muka atau hotline telepon manusia 24/7.
           </p>
         </div>
-
-        <OwnerApprovalNotice
-          item="Jadwal Jam Kerja &amp; Komitmen SLA Respons Dukungan"
-          description="Jadwal jam kerja definitif staf penanganan tiket (usulan draft: Senin–Jumat 09.00–18.00 WIB) dan target waktu respons resmi menunggu persetujuan dan penetapan pemilik platform."
-        />
       </section>
 
       <section className="space-y-4">
@@ -118,22 +113,26 @@ export default function ContactPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
           <div className="p-4 rounded-[var(--radius)] border border-[var(--line-bright)] bg-[var(--panel)]">
             <strong className="text-xs font-mono uppercase tracking-wider text-[var(--text)] block mb-1">
-              Alamat Usaha Resmi Terdaftar
+              Alamat Operasional Usaha
             </strong>
             <address className="not-italic font-mono text-xs text-[var(--muted)] leading-relaxed">
               {businessInfo.legalName}<br />
               {businessInfo.businessAddress}<br />
-              {businessInfo.city}, {businessInfo.province} {businessInfo.postalCode}<br />
               {businessInfo.country}
             </address>
           </div>
           <div className="p-4 rounded-[var(--radius)] border border-[var(--line-bright)] bg-[var(--panel)]">
             <strong className="text-xs font-mono uppercase tracking-wider text-[var(--text)] block mb-1">
-              Telepon &amp; Saluran Komunikasi
+              Telepon / WhatsApp Resmi
             </strong>
-            <p className="font-mono text-xs text-[var(--cyan)] m-0 mb-1">
+            <a
+              href={businessInfo.whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-xs text-[var(--cyan)] hover:underline inline-block mb-1"
+            >
               {businessInfo.supportPhone}
-            </p>
+            </a>
             <p className="text-[11px] text-[var(--faint)] m-0">
               Layanan administratif dan konfirmasi verifikasi merchant.
             </p>

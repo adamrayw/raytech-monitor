@@ -12,6 +12,7 @@ import { StatusPageShowcase } from './status-page-showcase'
 import { PricingSection } from './pricing-section'
 import { FAQSection } from './faq-section'
 import { FinalCTA } from './final-cta'
+import { ContactSection } from './contact-section'
 import { Footer } from './footer'
 
 export default function LandingPage() {
@@ -62,9 +63,12 @@ export default function LandingPage() {
 
         {/* 10. Final CTA */}
         <FinalCTA user={user} />
+
+        {/* 11. Contact Information & Operations (Immediately above footer) */}
+        <ContactSection />
       </main>
 
-      {/* 11. Footer */}
+      {/* 12. Footer */}
       <Footer user={user} />
     </div>
   )

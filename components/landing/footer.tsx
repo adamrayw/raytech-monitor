@@ -62,6 +62,12 @@ export function Footer({ user }: FooterProps) {
           >
             FAQ
           </a>
+          <a
+            href="#contact"
+            className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
+          >
+            Contact
+          </a>
           <Link
             href="/status/raytech-operational"
             className="text-[var(--muted)] hover:text-[var(--cyan)] transition-colors no-underline"
@@ -81,15 +87,6 @@ export function Footer({ user }: FooterProps) {
       {/* Legal & Trust Secondary Navigation */}
       <div className="max-w-6xl mx-auto mt-8 pt-6 border-t border-[var(--line)] flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px]">
         <div className="flex flex-wrap items-center gap-4 text-[var(--muted)]">
-          <Link href="/privacy" className="hover:text-[var(--cyan)] transition-colors no-underline">
-            Kebijakan Privasi
-          </Link>
-          <Link href="/terms" className="hover:text-[var(--cyan)] transition-colors no-underline">
-            Syarat &amp; Ketentuan
-          </Link>
-          <Link href="/refund" className="hover:text-[var(--cyan)] transition-colors no-underline">
-            Kebijakan Refund
-          </Link>
           <Link href="/contact" className="hover:text-[var(--cyan)] transition-colors no-underline">
             Bantuan &amp; Kontak
           </Link>

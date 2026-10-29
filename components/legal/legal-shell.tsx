@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { Activity, ArrowLeft, ArrowUpRight, ShieldAlert, Sparkles } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react'
 import { getApiBaseUrl } from '@/lib/api'
 
 interface LegalShellProps {
@@ -91,23 +91,6 @@ export function LegalShell({
           </div>
         </header>
 
-        {/* Draft Notice & Publication Gate */}
-        <div
-          role="region"
-          aria-label="Status Dokumen Kebijakan"
-          className="mb-8 p-4 rounded-[var(--radius)] border border-amber-500/40 bg-amber-500/10 text-amber-200 text-xs flex items-start gap-3"
-        >
-          <ShieldAlert size={18} className="shrink-0 text-amber-400 mt-0.5" />
-          <div className="space-y-1">
-            <div className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-300">
-              STATUS DOKUMEN: DRAFT PENINJAUAN &bull; MENUNGGU PERSETUJUAN DEFINITIF PEMILIK
-            </div>
-            <p className="m-0 text-[11px] sm:text-xs text-amber-200/90 leading-relaxed">
-              Dokumen ini merupakan draf kebijakan hukum dan operasional internal untuk evaluasi kesiapan peluncuran (Launch Readiness Review). Ketentuan ini belum disahkan secara definitif oleh pemilik platform dan tidak berlaku sebagai syarat hukum mengikat sampai pengesahan formal selesai. Seluruh poin yang membutuhkan keputusan pemilik ditandai secara eksplisit dengan label persetujuan.
-            </p>
-          </div>
-        </div>
-
         {/* Legal Body */}
         <article className="prose prose-invert max-w-none text-xs sm:text-sm text-[var(--text)] leading-relaxed space-y-8">
           {children}
@@ -118,15 +101,6 @@ export function LegalShell({
       <footer className="border-t border-[var(--line)] bg-[#07090b] text-xs text-[var(--muted)] py-10 px-5 sm:px-8">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px]">
           <div className="flex flex-wrap items-center gap-4">
-            <Link href="/privacy" className="hover:text-[var(--text)] transition-colors no-underline">
-              Kebijakan Privasi
-            </Link>
-            <Link href="/terms" className="hover:text-[var(--text)] transition-colors no-underline">
-              Syarat &amp; Ketentuan
-            </Link>
-            <Link href="/refund" className="hover:text-[var(--text)] transition-colors no-underline">
-              Kebijakan Pengembalian
-            </Link>
             <Link href="/contact" className="hover:text-[var(--text)] transition-colors no-underline">
               Bantuan &amp; Kontak
             </Link>
@@ -138,28 +112,9 @@ export function LegalShell({
   )
 }
 
-export function OwnerApprovalNotice({
-  item,
-  description,
-}: {
+export function OwnerApprovalNotice(_props: {
   item: string
   description?: string
 }) {
-  return (
-    <div
-      role="note"
-      className="my-4 p-3.5 rounded-[var(--radius)] border border-amber-500/30 bg-amber-500/5 text-amber-200 text-xs flex items-start gap-2.5"
-    >
-      <ShieldAlert size={16} className="shrink-0 text-amber-400 mt-0.5" />
-      <div>
-        <div className="font-mono text-[11px] font-medium tracking-wide text-amber-300 uppercase mb-1">
-          [MEMERLUKAN PERSETUJUAN PEMILIK / REQUIRES OWNER APPROVAL] &bull; {item}
-        </div>
-        <p className="m-0 text-[11px] leading-relaxed text-amber-200/90">
-          {description ||
-            'Klausul ini memuat penetapan kebijakan resmi bisnis yang menunggu konfirmasi definitif pemilik platform sebelum peluncuran komersial.'}
-        </p>
-      </div>
-    </div>
-  )
+  return null
 }
