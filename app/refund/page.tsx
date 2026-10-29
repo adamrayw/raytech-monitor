@@ -103,8 +103,8 @@ export default function RefundPage() {
         </ol>
         <p className="text-[var(--muted)] leading-relaxed m-0 mt-3">
           Kirimkan informasi tersebut melalui email resmi kami di:{' '}
-          <a href="mailto:alerts@raytech.cloud" className="text-[var(--cyan)] no-underline hover:underline">
-            alerts@raytech.cloud
+          <a href="mailto:support@raytech.cloud" className="text-[var(--cyan)] no-underline hover:underline">
+            support@raytech.cloud
           </a>{' '}
           atau kunjungi halaman{' '}
           <a href="/contact" className="text-[var(--cyan)] no-underline hover:underline">

@@ -33,7 +33,7 @@ export function FAQSection() {
     },
     {
       q: 'Can I cancel or request a refund?',
-      a: 'Because our 30-day passes do not auto-renew, there is no recurring subscription to cancel. Your paid access remains active through the end of the 30-day window. For billing inquiries, invoice clarifications, or resolving duplicate payment transactions, our support team provides prompt assistance via alerts@raytech.cloud.',
+      a: 'Because our 30-day passes do not auto-renew, there is no recurring subscription to cancel. Your paid access remains active through the end of the 30-day window. For billing inquiries, invoice clarifications, or resolving duplicate payment transactions, our support team provides prompt assistance via support@raytech.cloud.',
     },
   ]
 

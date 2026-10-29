@@ -41,10 +41,10 @@ export default function ContactPage() {
               Kirimkan pertanyaan, nomor invoice, atau tangkapan layar kendala teknis Anda.
             </p>
             <a
-              href="mailto:alerts@raytech.cloud"
+              href="mailto:support@raytech.cloud"
               className="font-mono text-xs text-[var(--cyan)] hover:underline break-all"
             >
-              alerts@raytech.cloud
+              support@raytech.cloud
             </a>
           </div>
 
@@ -81,7 +81,7 @@ export default function ContactPage() {
             <span>Ketersediaan Bantuan &amp; Pemantauan Sistem</span>
           </div>
           <p className="m-0 text-[var(--muted)] leading-relaxed text-xs">
-            Bantuan teknis dan administrasi penagihan dilayani melalui email resmi <code>alerts@raytech.cloud</code> dengan prinsip antrean wajar (best-effort). Sistem pemantauan otomatis (HTTP, Heartbeat, SSL) beroperasi 24 jam sehari, 7 hari seminggu tanpa henti.
+            Bantuan teknis dan administrasi penagihan dilayani melalui email resmi <code>support@raytech.cloud</code> dengan prinsip antrean wajar (best-effort). Sistem pemantauan otomatis (HTTP, Heartbeat, SSL) beroperasi 24 jam sehari, 7 hari seminggu tanpa henti.
           </p>
           <p className="m-0 text-[var(--faint)] text-[11px] leading-relaxed">
             * Kami tidak memberikan janji atau klaim layanan pelanggan tatap muka atau hotline telepon manusia 24/7.
@@ -98,7 +98,7 @@ export default function ContactPage() {
             <strong className="text-[var(--text)]">Verifikasi Pembayaran Manual:</strong> Sertakan alamat email terdaftar, tanggal pembayaran, nama rekening pengirim, dan nomor referensi faktur (Invoice ID).
           </li>
           <li>
-            <strong className="text-[var(--text)]">Pelaporan Celah Keamanan (Responsible Disclosure):</strong> Jika Anda menemukan kerentanan keamanan, harap laporkan secara privat ke <code>alerts@raytech.cloud</code> dengan subjek <code>[SECURITY DISCLOSURE]</code> sebelum mempublikasikannya ke pihak lain.
+            <strong className="text-[var(--text)]">Pelaporan Celah Keamanan (Responsible Disclosure):</strong> Jika Anda menemukan kerentanan keamanan, harap laporkan secara privat ke <code>support@raytech.cloud</code> dengan subjek <code>[SECURITY DISCLOSURE]</code> sebelum mempublikasikannya ke pihak lain.
           </li>
           <li>
             <strong className="text-[var(--text)]">Penghapusan Akun &amp; Data:</strong> Tuliskan subjek <code>[PERMOHONAN HAPUS AKUN]</code> dari email Google yang bersangkutan untuk verifikasi kepemilikan.

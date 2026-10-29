@@ -20,7 +20,7 @@ export interface BusinessInfo {
 export const businessInfo: BusinessInfo = {
   legalName: process.env.NEXT_PUBLIC_BUSINESS_LEGAL_NAME || 'Raytech Cloud Services',
   brandName: 'Raytech',
-  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'alerts@raytech.cloud',
+  supportEmail: process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@raytech.cloud',
   supportPhone: process.env.NEXT_PUBLIC_SUPPORT_PHONE || '0896 7048 6862',
   whatsappNumber: '6289670486862',
   whatsappUrl: 'https://wa.me/6289670486862',

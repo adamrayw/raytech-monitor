@@ -125,8 +125,8 @@ export default function PrivacyPage() {
         </h2>
         <p className="text-[var(--muted)] leading-relaxed m-0">
           Untuk pertanyaan mengenai pemrosesan data pribadi Anda atau permohonan hak subjek data, silakan hubungi tim kami melalui email:{' '}
-          <a href="mailto:alerts@raytech.cloud" className="text-[var(--cyan)] no-underline hover:underline">
-            alerts@raytech.cloud
+          <a href="mailto:support@raytech.cloud" className="text-[var(--cyan)] no-underline hover:underline">
+            support@raytech.cloud
           </a>{' '}
           atau kunjungi portal{' '}
           <a href="/contact" className="text-[var(--cyan)] no-underline hover:underline">
