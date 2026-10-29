@@ -101,6 +101,15 @@ export function LegalShell({
       <footer className="border-t border-[var(--line)] bg-[#07090b] text-xs text-[var(--muted)] py-10 px-5 sm:px-8">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 font-mono text-[11px]">
           <div className="flex flex-wrap items-center gap-4">
+            <Link href="/privacy" className="hover:text-[var(--text)] transition-colors no-underline">
+              Kebijakan Privasi
+            </Link>
+            <Link href="/terms" className="hover:text-[var(--text)] transition-colors no-underline">
+              Syarat &amp; Ketentuan
+            </Link>
+            <Link href="/refund" className="hover:text-[var(--text)] transition-colors no-underline">
+              Kebijakan Refund
+            </Link>
             <Link href="/contact" className="hover:text-[var(--text)] transition-colors no-underline">
               Bantuan &amp; Kontak
             </Link>

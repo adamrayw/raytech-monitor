@@ -93,7 +93,7 @@ export default function PrivacyPage() {
             <strong className="text-[var(--text)]">Resend, Inc.:</strong> Digunakan untuk pengiriman email transaksional, konfirmasi faktur langganan, peringatan dini masa kedaluwarsa, dan notifikasi insiden pemantauan.
           </li>
           <li>
-            <strong className="text-[var(--text)]">PT Sinar Digital Terdepan (Xendit):</strong> Digunakan sebagai payment gateway berizin untuk pemrosesan pembayaran faktur langganan mandiri (QRIS, Virtual Account, E-Wallet).
+            <strong className="text-[var(--text)]">PT Duitku Cyber Global (Duitku):</strong> Digunakan sebagai payment gateway berizin untuk pemrosesan pembayaran faktur langganan mandiri (QRIS, Virtual Account, E-Wallet).
           </li>
         </ul>
       </section>
