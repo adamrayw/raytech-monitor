@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import Link from 'next/link'
 import {
   Activity,
   Bell,
@@ -300,13 +301,15 @@ export default function MonitorApp({
     <div className="app-shell">
       <aside className={`sidebar ${mobileNav ? 'mobile-open' : ''}`}>
         <div className="brand">
-          <div className="brand-mark">
-            <Activity size={17} />
-          </div>
-          <div>
-            <strong>RAYTECH /</strong>
-            <span>MONITOR</span>
-          </div>
+          <Link
+            href="/app"
+            onClick={() => setMobileNav(false)}
+            className="flex items-center gap-2 font-mono text-xs tracking-widest text-[#69737c] no-underline select-none"
+          >
+            <span>RAYTECH</span>
+            <span className="text-[#3f4a52]">/</span>
+            <strong className="font-semibold text-[#eafcff]">MONITOR</strong>
+          </Link>
           <button
             type="button"
             className="mobile-close"
@@ -3696,13 +3699,14 @@ export function LoginScreen() {
       <div className="login-grid" />
       <div className="login-content">
         <div className="brand login-brand">
-          <div className="brand-mark">
-            <Activity size={18} />
-          </div>
-          <div>
-            <strong>RAYTECH</strong>
-            <span>MONITOR</span>
-          </div>
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-mono text-xs tracking-widest text-[#69737c] no-underline select-none"
+          >
+            <span>RAYTECH</span>
+            <span className="text-[#3f4a52]">/</span>
+            <strong className="font-semibold text-[#eafcff]">MONITOR</strong>
+          </Link>
         </div>
 
         <span className="eyebrow">SIMPLE MONITORING FOR WEBSITES AND APIS</span>

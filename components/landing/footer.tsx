@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { Activity, ExternalLink } from 'lucide-react'
+import { ExternalLink } from 'lucide-react'
 import { getApiBaseUrl, type User } from '@/lib/api'
 
 interface FooterProps {
@@ -23,13 +23,10 @@ export function Footer({ user }: FooterProps) {
       <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
         {/* Brand */}
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-5 h-5 rounded-[2px] bg-[var(--cyan)] text-[var(--bg)] grid place-items-center">
-              <Activity size={12} />
-            </div>
-            <strong className="font-mono text-xs tracking-wider text-[var(--text)]">
-              RAYTECH / MONITOR
-            </strong>
+          <div className="flex items-center gap-2 font-mono text-xs tracking-widest text-[#69737c] mb-2 select-none">
+            <span>RAYTECH</span>
+            <span className="text-[#3f4a52]">/</span>
+            <strong className="font-semibold text-[#eafcff]">MONITOR</strong>
           </div>
           <p className="text-[11px] text-[var(--faint)] m-0">
             Simple, reliable uptime monitoring for websites, APIs, and background services.

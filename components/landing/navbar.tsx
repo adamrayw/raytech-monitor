@@ -3,7 +3,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Activity, ArrowRight, Menu, X } from 'lucide-react'
+import { ArrowRight, Menu, X } from 'lucide-react'
 import { getApiBaseUrl, type User } from '@/lib/api'
 
 interface NavbarProps {
@@ -34,18 +34,13 @@ export function Navbar({ user }: NavbarProps) {
     <header className="sticky top-0 z-50 w-full border-b border-[var(--line)] bg-[#090b0d]/85 backdrop-blur-md transition-all">
       <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between">
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-2.5 text-inherit no-underline">
-          <div className="w-7 h-7 rounded-[2px] bg-[var(--cyan)] text-[var(--bg)] grid place-items-center font-bold">
-            <Activity size={16} />
-          </div>
-          <div className="flex flex-col leading-none">
-            <strong className="font-mono text-xs tracking-wider text-[var(--text)]">
-              RAYTECH /
-            </strong>
-            <span className="font-mono text-[10px] tracking-widest text-[var(--muted)]">
-              MONITOR
-            </span>
-          </div>
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-mono text-xs tracking-widest text-[#69737c] no-underline select-none"
+        >
+          <span>RAYTECH</span>
+          <span className="text-[#3f4a52]">/</span>
+          <strong className="font-semibold text-[#eafcff]">MONITOR</strong>
         </Link>
 
         {/* Desktop Nav Links */}

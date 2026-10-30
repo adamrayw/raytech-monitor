@@ -2,7 +2,7 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { Activity, ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react'
 import { getApiBaseUrl } from '@/lib/api'
 
 interface LegalShellProps {
@@ -43,14 +43,11 @@ export function LegalShell({
 
             <Link
               href="/"
-              className="flex items-center gap-2 no-underline text-[var(--text)]"
+              className="flex items-center gap-2 font-mono text-xs tracking-widest text-[#69737c] no-underline select-none"
             >
-              <div className="w-5 h-5 rounded-[2px] bg-[var(--cyan)] text-[var(--bg)] grid place-items-center">
-                <Activity size={12} />
-              </div>
-              <strong className="font-mono text-xs tracking-wider text-[var(--text)]">
-                RAYTECH / MONITOR
-              </strong>
+              <span>RAYTECH</span>
+              <span className="text-[#3f4a52]">/</span>
+              <strong className="font-semibold text-[#eafcff]">MONITOR</strong>
             </Link>
           </div>
 
