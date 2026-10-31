@@ -299,6 +299,14 @@ export default function MonitorApp({
 
   return (
     <div className="app-shell">
+      {/* Mobile Drawer Backdrop Overlay */}
+      {mobileNav && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-35 md:hidden"
+          onClick={() => setMobileNav(false)}
+          aria-hidden="true"
+        />
+      )}
       <aside className={`sidebar ${mobileNav ? 'mobile-open' : ''}`}>
         <div className="brand">
           <Link

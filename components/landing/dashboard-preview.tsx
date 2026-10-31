@@ -16,7 +16,7 @@ import {
 
 export function DashboardPreview() {
   return (
-    <section className="px-5 sm:px-8 max-w-5xl mx-auto -mt-2 mb-20">
+    <section className="px-5 sm:px-8 max-w-6xl mx-auto -mt-2 mb-20">
       {/* Outer Shell with Subtle Border & Shadow */}
       <div className="relative rounded-[var(--radius)] border border-[var(--line-bright)] bg-[#0a0d10] shadow-2xl shadow-black/80 overflow-hidden">
         {/* Window Chrome Header */}
