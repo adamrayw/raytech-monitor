@@ -3,8 +3,8 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Menu, X } from 'lucide-react'
-import { getApiBaseUrl, type User } from '@/lib/api'
+import { ArrowRight, LogOut, Menu, X } from 'lucide-react'
+import { getApiBaseUrl, logout as apiLogout, type User } from '@/lib/api'
 
 interface NavbarProps {
   user: User | null
@@ -20,6 +20,15 @@ export function Navbar({ user }: NavbarProps) {
     } else {
       window.location.href = `${getApiBaseUrl()}/auth/google/login`
     }
+  }
+
+  const handleLogout = async () => {
+    try {
+      await apiLogout()
+    } catch {
+      // Continue even if network error
+    }
+    window.location.reload()
   }
 
   const navLinks = [
@@ -57,16 +66,27 @@ export function Navbar({ user }: NavbarProps) {
         </nav>
 
         {/* Desktop Auth CTAs */}
-        <div className="hidden md:flex items-center gap-4">
+        <div className="hidden md:flex items-center gap-3">
           {user ? (
-            <button
-              type="button"
-              onClick={() => router.push('/app')}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors border-0"
-            >
-              <span>Open Dashboard</span>
-              <ArrowRight size={13} />
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => router.push('/app')}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors border-0 cursor-pointer"
+              >
+                <span>Dashboard</span>
+                <ArrowRight size={13} />
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono text-[var(--muted)] hover:text-[#f87171] border border-[var(--line-bright)] hover:border-[#f87171]/40 bg-transparent transition-colors cursor-pointer"
+                title="Log out of Raytech Monitor"
+              >
+                <LogOut size={13} />
+                <span>Log out</span>
+              </button>
+            </>
           ) : (
             <>
               <button
@@ -117,17 +137,34 @@ export function Navbar({ user }: NavbarProps) {
 
           <div className="pt-3 border-t border-[var(--line)] flex flex-col gap-2">
             {user ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false)
-                  router.push('/app')
-                }}
-                className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] border-0"
-              >
-                <span>Open Dashboard</span>
-                <ArrowRight size={13} />
-              </button>
+              <>
+                <div className="px-3 py-2 rounded bg-white/[0.03] border border-[var(--line)]">
+                  <p className="text-xs text-[var(--text)] font-medium truncate">{user.name || 'Account'}</p>
+                  <p className="text-[10px] text-[var(--muted)] font-mono truncate">{user.email}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    router.push('/app')
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] border-0 cursor-pointer"
+                >
+                  <span>Open Dashboard</span>
+                  <ArrowRight size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    handleLogout()
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-[var(--radius)] text-xs font-mono text-[#f87171] hover:bg-[#f87171]/10 border border-[#f87171]/30 bg-transparent cursor-pointer"
+                >
+                  <LogOut size={13} />
+                  <span>Log out</span>
+                </button>
+              </>
             ) : (
               <>
                 <button

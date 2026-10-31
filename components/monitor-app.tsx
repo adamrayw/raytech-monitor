@@ -7,6 +7,7 @@ import {
   Activity,
   Bell,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -205,14 +206,29 @@ export default function MonitorApp({
   const pathname = usePathname()
   const router = useRouter()
   const [mobileNav, setMobileNav] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notices, setNotices] = useState<NotificationItem[]>([])
   const [unread, setUnread] = useState(0)
   const [noticeToast, setNoticeToast] = useState<NotificationItem | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
+  const profileMenuRef = useRef<HTMLDivElement>(null)
   const knownNoticeIdsRef = useRef<Set<string | number>>(new Set())
   const isInitialNoticeFetchRef = useRef(true)
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setProfileOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg)
@@ -402,6 +418,14 @@ export default function MonitorApp({
             API connected
           </span>
           <span className="version">RAYTECH / MONITOR v0.1</span>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex items-center gap-2 text-xs font-mono text-[var(--muted)] hover:text-[#f87171] hover:bg-white/[0.04] p-1.5 rounded transition-colors border-0 bg-transparent cursor-pointer text-left mt-1"
+          >
+            <LogOut size={13} />
+            <span>Sign out</span>
+          </button>
         </div>
       </aside>
 
@@ -469,26 +493,78 @@ export default function MonitorApp({
               )}
             </div>
 
-            <div className="user-menu">
-              <div className="avatar">
-                {user.picture ? (
-                  <img src={user.picture} alt="" />
-                ) : (
-                  initials(user)
-                )}
-              </div>
-              <div className="user-info">
-                <span>{user.name || 'Account'}</span>
-                <small>{user.email}</small>
-              </div>
+            {/* Interactive User Profile Dropdown */}
+            <div className="relative" ref={profileMenuRef}>
               <button
                 type="button"
-                aria-label="Log out"
-                className="logout-button"
-                onClick={onLogout}
+                onClick={() => setProfileOpen(!profileOpen)}
+                className="user-menu flex items-center gap-2 p-1 rounded-md hover:bg-white/[0.06] transition-colors border-0 bg-transparent cursor-pointer text-left"
+                aria-expanded={profileOpen}
+                aria-haspopup="true"
+                aria-label="User profile menu"
               >
-                <LogOut size={16} />
+                <div className="avatar">
+                  {user.picture ? (
+                    <img src={user.picture} alt="" />
+                  ) : (
+                    initials(user)
+                  )}
+                </div>
+                <div className="user-info hidden sm:flex flex-col">
+                  <span className="text-xs text-[var(--text)] font-medium leading-none">{user.name || 'Account'}</span>
+                  <small className="text-[10px] text-[var(--muted)] font-mono leading-tight mt-0.5 truncate max-w-[120px]">{user.email}</small>
+                </div>
+                <ChevronDown size={14} className={`text-[var(--muted)] transition-transform duration-150 ${profileOpen ? 'rotate-180' : ''}`} />
               </button>
+
+              {profileOpen && (
+                <div className="profile-dropdown absolute right-0 top-full mt-2 w-60 rounded-[var(--radius)] border border-[var(--line-bright)] bg-[#0d1114] p-2 shadow-2xl shadow-black/90 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
+                  <div className="px-2.5 py-2 border-b border-[var(--line)]">
+                    <p className="text-xs font-medium text-[var(--text)] truncate">{user.name || 'Account'}</p>
+                    <p className="text-[11px] font-mono text-[var(--muted)] truncate mt-0.5">{user.email}</p>
+                  </div>
+
+                  <div className="py-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        router.push('/settings')
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 text-xs text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.05] rounded transition-colors border-0 bg-transparent cursor-pointer text-left font-mono"
+                    >
+                      <Sliders size={14} className="text-[var(--cyan)]" />
+                      <span>Account Settings</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        router.push('/settings/billing')
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 text-xs text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.05] rounded transition-colors border-0 bg-transparent cursor-pointer text-left font-mono"
+                    >
+                      <CreditCard size={14} className="text-[var(--cyan)]" />
+                      <span>Billing &amp; Plan</span>
+                    </button>
+                  </div>
+
+                  <div className="pt-1 border-t border-[var(--line)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false)
+                        onLogout()
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 text-xs font-mono text-[#f87171] hover:bg-[#f87171]/10 rounded transition-colors border-0 bg-transparent cursor-pointer text-left"
+                    >
+                      <LogOut size={14} />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </header>
