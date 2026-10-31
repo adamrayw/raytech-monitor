@@ -32,15 +32,6 @@ export const metadata: Metadata = {
   authors: [{ name: 'Raytech Cloud Services', url: 'https://raytech.cloud' }],
   creator: 'Raytech',
   publisher: 'Raytech Cloud Services',
-  icons: {
-    icon: [
-      { url: '/icon.svg', type: 'image/svg+xml' },
-      { url: '/icon-dark-32x32.png', sizes: '32x32', type: 'image/png' },
-    ],
-    apple: [
-      { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
-    ],
-  },
   openGraph: {
     type: 'website',
     locale: 'en_US',
