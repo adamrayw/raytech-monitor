@@ -12,16 +12,27 @@ import {
   ShieldX,
 } from 'lucide-react'
 import {
+  getAdminFeedback,
   getAdminOverview,
   getAdminPayments,
+  getAdminProductAnalytics,
+  getAdminSoftLaunch,
   getAdminUsers,
+  type AdminFeedbackItem,
   type AdminMetricGroup,
   type AdminOverview,
   type AdminPaymentFilters,
   type AdminPaymentItem,
+  type AdminProductAnalytics,
+  type AdminSoftLaunch,
   type AdminUserItem,
   type User,
 } from '@/lib/api'
+import {
+  FeedbackPanel,
+  ProductAnalyticsPanel,
+  SoftLaunchPanel,
+} from '@/components/admin/product-insights'
 
 const PAGE_SIZE = 20
 const overviewSections: Array<{
@@ -166,6 +177,11 @@ export default function AdminView({ user }: { user: User }) {
   const [paymentCount, setPaymentCount] = useState(0)
   const [users, setUsers] = useState<AdminUserItem[]>([])
   const [userCount, setUserCount] = useState(0)
+  const [productAnalytics, setProductAnalytics] = useState<AdminProductAnalytics | null>(null)
+  const [softLaunch, setSoftLaunch] = useState<AdminSoftLaunch | null>(null)
+  const [feedback, setFeedback] = useState<AdminFeedbackItem[]>([])
+  const [feedbackCount, setFeedbackCount] = useState(0)
+  const [softLaunchCheckedAt, setSoftLaunchCheckedAt] = useState<Date | null>(null)
   const [paymentOffset, setPaymentOffset] = useState(0)
   const [userOffset, setUserOffset] = useState(0)
   const [filters, setFilters] = useState<AdminPaymentFilters>({})
@@ -173,9 +189,15 @@ export default function AdminView({ user }: { user: User }) {
   const [overviewLoading, setOverviewLoading] = useState(true)
   const [paymentsLoading, setPaymentsLoading] = useState(true)
   const [usersLoading, setUsersLoading] = useState(true)
+  const [productAnalyticsLoading, setProductAnalyticsLoading] = useState(true)
+  const [softLaunchLoading, setSoftLaunchLoading] = useState(true)
+  const [feedbackLoading, setFeedbackLoading] = useState(true)
   const [overviewError, setOverviewError] = useState<string | null>(null)
   const [paymentsError, setPaymentsError] = useState<string | null>(null)
   const [usersError, setUsersError] = useState<string | null>(null)
+  const [productAnalyticsError, setProductAnalyticsError] = useState<string | null>(null)
+  const [softLaunchError, setSoftLaunchError] = useState<string | null>(null)
+  const [feedbackError, setFeedbackError] = useState<string | null>(null)
 
   const loadOverview = useCallback(async () => {
     setOverviewLoading(true)
@@ -221,14 +243,74 @@ export default function AdminView({ user }: { user: User }) {
     }
   }, [userOffset])
 
+  const loadProductAnalytics = useCallback(async () => {
+    setProductAnalyticsLoading(true)
+    setProductAnalyticsError(null)
+    try {
+      setProductAnalytics(await getAdminProductAnalytics())
+    } catch (error) {
+      setProductAnalyticsError(error instanceof Error ? error.message : 'Unable to load product analytics.')
+    } finally {
+      setProductAnalyticsLoading(false)
+    }
+  }, [])
+
+  const loadSoftLaunch = useCallback(async () => {
+    setSoftLaunchLoading(true)
+    setSoftLaunchError(null)
+    try {
+      setSoftLaunch(await getAdminSoftLaunch())
+      setSoftLaunchCheckedAt(new Date())
+    } catch (error) {
+      setSoftLaunchError(error instanceof Error ? error.message : 'Unable to check soft-launch health.')
+    } finally {
+      setSoftLaunchLoading(false)
+    }
+  }, [])
+
+  const loadFeedback = useCallback(async () => {
+    setFeedbackLoading(true)
+    setFeedbackError(null)
+    try {
+      const response = await getAdminFeedback(10, 0)
+      setFeedback(response.items)
+      setFeedbackCount(response.count)
+    } catch (error) {
+      setFeedbackError(error instanceof Error ? error.message : 'Unable to load feedback.')
+    } finally {
+      setFeedbackLoading(false)
+    }
+  }, [])
+
   useEffect(() => { void loadOverview() }, [loadOverview])
   useEffect(() => { void loadPayments() }, [loadPayments])
   useEffect(() => { void loadUsers() }, [loadUsers])
+  useEffect(() => { void loadProductAnalytics() }, [loadProductAnalytics])
+  useEffect(() => { void loadFeedback() }, [loadFeedback])
+  useEffect(() => {
+    void loadSoftLaunch()
+    const interval = window.setInterval(() => { void loadSoftLaunch() }, 30_000)
+    return () => window.clearInterval(interval)
+  }, [loadSoftLaunch])
 
   const forbidden = !user.is_admin
   const isBackendForbidden = useMemo(
-    () => [overviewError, paymentsError, usersError].some((message) => message?.toLowerCase().includes('forbidden')),
-    [overviewError, paymentsError, usersError],
+    () => [
+      overviewError,
+      paymentsError,
+      usersError,
+      productAnalyticsError,
+      softLaunchError,
+      feedbackError,
+    ].some((message) => message?.toLowerCase().includes('forbidden')),
+    [
+      overviewError,
+      paymentsError,
+      usersError,
+      productAnalyticsError,
+      softLaunchError,
+      feedbackError,
+    ],
   )
 
   const applyFilters = (event: FormEvent<HTMLFormElement>) => {
@@ -260,6 +342,9 @@ export default function AdminView({ user }: { user: User }) {
           void loadOverview()
           void loadPayments()
           void loadUsers()
+          void loadProductAnalytics()
+          void loadSoftLaunch()
+          void loadFeedback()
         }}>
           <RefreshCw size={15} aria-hidden="true" />
           Refresh data
@@ -299,6 +384,37 @@ export default function AdminView({ user }: { user: User }) {
           </div>
         )}
       </section>
+
+      <section className="admin-data-block admin-product-block" aria-labelledby="admin-product-heading">
+        <div className="admin-block-title">
+          <div>
+            <span className="eyebrow">PRODUCT SIGNALS</span>
+            <h2 id="admin-product-heading">Product analytics</h2>
+          </div>
+        </div>
+        <ProductAnalyticsPanel
+          data={productAnalytics}
+          loading={productAnalyticsLoading}
+          error={productAnalyticsError}
+          retry={() => void loadProductAnalytics()}
+        />
+      </section>
+
+      <SoftLaunchPanel
+        data={softLaunch}
+        loading={softLaunchLoading}
+        error={softLaunchError}
+        lastCheckedAt={softLaunchCheckedAt}
+        retry={() => void loadSoftLaunch()}
+      />
+
+      <FeedbackPanel
+        items={feedback}
+        count={feedbackCount}
+        loading={feedbackLoading}
+        error={feedbackError}
+        retry={() => void loadFeedback()}
+      />
 
       <section className="admin-data-block" aria-labelledby="admin-payments-heading">
         <div className="admin-block-title">
@@ -357,11 +473,12 @@ export default function AdminView({ user }: { user: User }) {
         ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
-              <thead><tr><th>User</th><th>Role</th><th>Plan</th><th>Pro expiration</th><th>HTTP</th><th>Heartbeats</th><th>Status pages</th><th>Created</th></tr></thead>
+              <thead><tr><th>User</th><th>Role</th><th>Launch cohort</th><th>Plan</th><th>Pro expiration</th><th>HTTP</th><th>Heartbeats</th><th>Status pages</th><th>Created</th></tr></thead>
               <tbody>{users.map((item) => (
                 <tr key={item.id}>
                   <td data-label="User"><strong>{item.name || 'Unnamed user'}</strong><span>{item.email || 'Email not provided'}</span></td>
                   <td data-label="Role">{item.is_admin ? 'Admin' : 'User'}</td>
+                  <td data-label="Launch cohort">{item.launch_cohort || 'Not assigned'}</td>
                   <td data-label="Plan">{item.plan || 'Not provided'}<span>{item.subscription_status || 'No subscription status'}</span></td>
                   <td data-label="Pro expiration">{formatDate(item.pro_expires_at)}</td>
                   <td data-label="HTTP monitors">{item.monitor_count ?? 'Not provided'}</td>

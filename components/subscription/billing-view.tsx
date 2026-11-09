@@ -19,6 +19,7 @@ import {
   getSubscription,
   getBillingOrder,
   PaymentTransactionItem,
+  recordProductEvent,
   SubscriptionResponse,
   User,
 } from '@/lib/api'
@@ -111,6 +112,14 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!subData) return
+    void recordProductEvent('pricing_viewed', {
+      page_path: '/settings/billing',
+      plan: subData.plan || 'free',
+    }).catch(() => undefined)
+  }, [subData])
+
   // Handle return flow from gateway redirect (e.g. QRISGate returnUrl)
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -187,7 +196,9 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
   )
 
   const handleOpenUpgrade = () => {
-    if (checkoutAllowed) setIsUpgradeOpen(true)
+    if (!checkoutAllowed) return
+    void recordProductEvent('upgrade_clicked', { page_path: '/settings/billing' }).catch(() => undefined)
+    setIsUpgradeOpen(true)
   }
 
   const effectivePlanId = subData?.plan || 'free'

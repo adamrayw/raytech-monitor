@@ -19,6 +19,7 @@ import {
   LogOut,
   Lock,
   Menu,
+  MessageSquareText,
   Pause,
   Pencil,
   Plus,
@@ -48,6 +49,7 @@ import {
   getSubscriptionUsage,
   markAllNotificationsRead,
   markNotificationRead,
+  recordProductEvent,
   regenerateHeartbeatToken,
   updateMonitor,
   type CreateMonitorPayload,
@@ -87,6 +89,7 @@ import StatusPagesView from '@/components/status-pages-view'
 import { BillingView, ProBadge } from '@/components/subscription'
 import { OnboardingBanner } from '@/components/onboarding-banner'
 import AdminView from '@/components/admin-view'
+import { FeedbackModal } from '@/components/feedback-modal'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -214,6 +217,7 @@ export default function MonitorApp({
   const [unread, setUnread] = useState(0)
   const [noticeToast, setNoticeToast] = useState<NotificationItem | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
 
   const profileMenuRef = useRef<HTMLDivElement>(null)
   const knownNoticeIdsRef = useRef<Set<string | number>>(new Set())
@@ -301,6 +305,29 @@ export default function MonitorApp({
               : pathname.startsWith('/monitors/')
                 ? 'detail'
                 : 'overview'
+
+  const openFeedback = useCallback(() => {
+    setProfileOpen(false)
+    setFeedbackOpen(true)
+    void recordProductEvent('feedback_opened', { page_path: pathname }).catch(() => undefined)
+  }, [pathname])
+
+  const closeFeedback = useCallback(() => setFeedbackOpen(false), [])
+
+  useEffect(() => {
+    const event = page === 'overview'
+      ? 'dashboard_viewed'
+      : page === 'incidents'
+        ? 'incident_viewed'
+        : page === 'billing'
+          ? 'billing_viewed'
+          : page === 'status-pages'
+            ? 'status_page_viewed'
+            : null
+    if (!event) return
+
+    void recordProductEvent(event, { page_path: pathname }).catch(() => undefined)
+  }, [page, pathname])
 
   const title =
     page === 'overview'
@@ -432,6 +459,10 @@ export default function MonitorApp({
         </nav>
 
         <div className="sidebar-foot">
+          <button type="button" className="sidebar-feedback" onClick={openFeedback}>
+            <MessageSquareText size={14} aria-hidden="true" />
+            Kirim Masukan
+          </button>
           <span className="live-line">
             <span className="live-dot" />
             API connected
@@ -567,6 +598,15 @@ export default function MonitorApp({
                       <CreditCard size={14} className="text-[var(--cyan)]" />
                       <span>Billing &amp; Plan</span>
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={openFeedback}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 text-xs text-[var(--muted)] hover:text-[var(--text)] hover:bg-white/[0.05] rounded transition-colors border-0 bg-transparent cursor-pointer text-left font-mono"
+                    >
+                      <MessageSquareText size={14} className="text-[var(--cyan)]" />
+                      <span>Kirim Masukan</span>
+                    </button>
                   </div>
 
                   <div className="pt-1 border-t border-[var(--line)]">
@@ -676,6 +716,12 @@ export default function MonitorApp({
           )}
         </div>
       </main>
+      <FeedbackModal
+        isOpen={feedbackOpen}
+        pagePath={pathname}
+        onClose={closeFeedback}
+        onSubmitted={() => showToast('Masukan berhasil dikirim')}
+      />
     </div>
   )
 }
@@ -1133,23 +1179,7 @@ function Overview({
               ))}
             </div>
           ) : (
-            <>
-              <OnboardingBanner user={user} onStartCreate={() => setModal(true)} />
-              <Empty
-                title="No monitors yet."
-                copy="Add your first website or API endpoint to start monitoring."
-                action={
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={() => setModal(true)}
-                  >
-                    <Plus size={15} />
-                    Add monitor
-                  </button>
-                }
-              />
-            </>
+            <OnboardingBanner user={user} onStartCreate={() => setModal(true)} />
           )}
         </>
       )}

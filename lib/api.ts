@@ -1034,6 +1034,7 @@ export interface AdminUserItem {
   name?: string | null
   email?: string | null
   is_admin?: boolean
+  launch_cohort?: 'internal' | 'beta' | 'public' | null
   plan?: string | null
   subscription_status?: string | null
   pro_expires_at?: string | null
@@ -1090,4 +1091,150 @@ export async function getAdminUsers(
   return apiFetch<{ items: AdminUserItem[]; count: number }>(
     `/admin/users?${queryString({ limit, offset })}`,
   )
+}
+
+export type ProductEventName =
+  | 'onboarding_started'
+  | 'pricing_viewed'
+  | 'upgrade_clicked'
+  | 'dashboard_viewed'
+  | 'incident_viewed'
+  | 'billing_viewed'
+  | 'status_page_viewed'
+  | 'feedback_opened'
+
+export async function recordProductEvent(
+  eventName: ProductEventName,
+  properties: Record<string, string | number | boolean | null> = {},
+): Promise<void> {
+  await apiFetch('/analytics/events', {
+    method: 'POST',
+    body: JSON.stringify({ event_name: eventName, properties }),
+  })
+}
+
+export type FeedbackCategory =
+  | 'bug'
+  | 'feature_request'
+  | 'user_experience'
+  | 'payment'
+  | 'other'
+
+export interface FeedbackPayload {
+  category: FeedbackCategory
+  message: string
+  rating?: number | null
+  page_path: string
+}
+
+export async function submitFeedback(
+  payload: FeedbackPayload,
+): Promise<{ id: number; status: string; message: string }> {
+  return apiFetch('/feedback', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export interface RatioMetric {
+  numerator: number
+  denominator: number
+  percent: number | null
+}
+
+export interface RetentionMetric {
+  cohort_size: number
+  retained_users: number
+  retention_percent: number | null
+  status: 'available' | 'insufficient_data'
+}
+
+export interface RetentionCohort {
+  cohort_date: string
+  users: number
+  d1: { retained_users: number; retention_percent: number | null } | null
+  d7: { retained_users: number; retention_percent: number | null } | null
+  d30: { retained_users: number; retention_percent: number | null } | null
+}
+
+export interface AdminProductAnalytics {
+  tracking_started_at: string | null
+  overview: {
+    total_users: number
+    signups_tracked: number
+    activated_users: number
+    activation_rate: RatioMetric
+    average_time_to_activation_seconds: number | null
+    median_time_to_activation_seconds: number | null
+    active_pro_users: number
+    free_to_pro_conversion: RatioMetric
+    pricing_to_checkout: RatioMetric
+    checkout_to_payment: RatioMetric
+    renewing_users: number
+    d1_retention: RetentionMetric
+    d7_retention: RetentionMetric
+  }
+  funnel: Array<{
+    stage: string
+    count: number
+    previous_stage_count: number | null
+    conversion_percent: number | null
+    dropoff_percent: number | null
+  }>
+  retention: {
+    d1: RetentionMetric
+    d7: RetentionMetric
+    d30: RetentionMetric
+    cohorts: RetentionCohort[]
+  }
+  feature_adoption: {
+    active_users_30d: number
+    average_http_monitors_per_active_user: number | null
+    users_with_http_monitor: RatioMetric
+    users_with_heartbeat: RatioMetric
+    users_with_status_page: RatioMetric
+    pro_users_with_ssl: RatioMetric
+    pro_users_with_email_alerts: RatioMetric
+    billing_users: number
+    incident_viewers: number
+  }
+}
+
+export interface AdminSoftLaunch {
+  beta_users: number
+  activated_beta_users: number
+  paying_beta_users: number
+  beta_conversion: RatioMetric
+  feedback_count: number
+  open_feedback_items: number
+  critical_errors_last_24h: number | null
+  critical_errors_status: string
+  payment_failures_last_24h: number
+}
+
+export interface AdminFeedbackItem {
+  id: number
+  user_id: number
+  user_email: string
+  category: FeedbackCategory
+  message: string
+  rating: number | null
+  page_path: string
+  status: string
+  created_at: string
+}
+
+export async function getAdminProductAnalytics(): Promise<AdminProductAnalytics> {
+  return apiFetch('/admin/analytics')
+}
+
+export async function getAdminSoftLaunch(): Promise<AdminSoftLaunch> {
+  return apiFetch('/admin/soft-launch')
+}
+
+export async function getAdminFeedback(
+  limit = 20,
+  offset = 0,
+): Promise<{ items: AdminFeedbackItem[]; count: number }> {
+  return apiFetch(`/admin/feedback?${queryString({ limit, offset })}`)
 }
