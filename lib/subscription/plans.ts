@@ -31,10 +31,10 @@ export const FREE_PLAN: SubscriptionPlan = {
 export const PRO_PLAN: SubscriptionPlan = {
   id: 'pro',
   name: 'Pro',
-  badge: 'RECOMMENDED',
+  badge: 'SOFT LAUNCH PRICE',
   isRecommended: true,
-  priceDisplay: 'Rp49.000',
-  priceRaw: 49000,
+  priceDisplay: 'Rp29.000',
+  priceRaw: 29000,
   billingPeriod: '/ 30 days',
   description: 'Advanced monitoring and alerting for production applications.',
   features: [

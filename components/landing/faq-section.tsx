@@ -25,7 +25,7 @@ export function FAQSection() {
     },
     {
       q: 'How does billing work? Is there an automatic recurring charge?',
-      a: 'Raytech Monitor Pro is priced at Rp49.000 for a 30-day access pass. We explicitly use manual renewal — there are NO automatic recurring card debits or surprise subscriptions. Every verified payment adds 30 days to your account. If you renew early, your remaining days are preserved and 30 additional days are accumulated seamlessly.',
+      a: 'Raytech Monitor Pro costs Rp29.000 for 30 days during the soft launch. Renewal is manual, with no automatic recurring charge. Every verified payment adds 30 days to your account. If you renew early, the 30 days are added after your current expiration date.',
     },
     {
       q: 'What happens when my Pro subscription expires?',

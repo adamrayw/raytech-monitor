@@ -23,7 +23,7 @@ export default function RefundPage() {
           1. Prinsip Pembayaran Tanpa Biaya Berulang Otomatis
         </h2>
         <p className="text-[var(--muted)] leading-relaxed m-0">
-          Di Raytech Monitor, kami mengutamakan kenyamanan dan kepastian finansial pengguna. Paket <strong>Raytech Monitor Pro (Rp49.000 / 30 Hari)</strong> menggunakan sistem <strong>pembelian tiket akses mandiri (30-day access pass)</strong>.
+          Di Raytech Monitor, kami mengutamakan kenyamanan dan kepastian finansial pengguna. Paket <strong>Raytech Monitor Pro (Rp29.000 / 30 Hari)</strong> menggunakan sistem <strong>pembelian tiket akses mandiri (30-day access pass)</strong>.
         </p>
         <p className="text-[var(--muted)] leading-relaxed m-0">
           Hal ini berarti:

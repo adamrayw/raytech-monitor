@@ -91,7 +91,7 @@ export default function TermsPage() {
           </div>
 
           <div className="p-3.5 rounded-[var(--radius)] border border-[var(--cyan)]/30 bg-[#0c1417] text-xs">
-            <strong className="text-[var(--cyan)] block mb-1">Paket Pro (Rp49.000 / 30 Hari)</strong>
+            <strong className="text-[var(--cyan)] block mb-1">Paket Pro (Rp29.000 / 30 Hari)</strong>
             <ul className="list-disc pl-4 space-y-1 text-[var(--muted)] text-[11px]">
               <li>Maksimal 20 monitor HTTP</li>
               <li>Interval pemeriksaan cepat 1 menit (60 detik)</li>

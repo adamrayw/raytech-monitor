@@ -16,6 +16,7 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import { getOrderStatus, TransactionStatusResponse } from '@/lib/api'
+import { PRO_PLAN } from '@/lib/subscription/plans'
 
 interface OrderPageProps {
   params: Promise<{ id: string }>
@@ -98,7 +99,8 @@ export default function OrderStatusPage({ params }: OrderPageProps) {
     return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
   }
 
-  const activeAmount = order?.total_amount || order?.data?.total_amount || order?.amount || 49000
+  const activeAmount =
+    order?.total_amount || order?.data?.total_amount || order?.amount || PRO_PLAN.priceRaw
   const uniqueCode = order?.unique_code || order?.data?.unique_code || 0
   const checkoutUrl = order?.checkout_url || order?.data?.checkout_url
   const orderExternalId = order?.external_order_id || order?.external_id || orderId
