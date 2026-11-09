@@ -898,17 +898,31 @@ export interface CheckoutSessionResponse {
   va_number?: string | null
   qr_string?: string | null
   amount: number
+  total_amount?: number
+  unique_code?: number
   currency: string
   status: string
   expires_at: string | null
+  data?: {
+    checkout_url: string
+    total_amount: number
+    unique_code: number
+    qr_string?: string | null
+    expires_at: string | null
+    external_order_id?: string
+    id?: string | number
+  }
 }
 
 export interface TransactionStatusResponse {
-  id: number
+  id: number | string
   external_id: string
+  external_order_id?: string
   status: 'PENDING' | 'PAID' | 'FAILED' | 'EXPIRED' | 'CANCELED'
   plan: string
   amount: number
+  total_amount?: number
+  unique_code?: number
   currency: string
   provider?: string
   provider_mode?: string
@@ -920,6 +934,23 @@ export interface TransactionStatusResponse {
   paid_at: string | null
   is_pro_active: boolean
   current_period_end?: string | null
+  expires_at?: string | null
+  data?: {
+    id?: string | number
+    transaction_id?: number
+    external_order_id?: string
+    status?: string
+    amount?: number
+    total_amount?: number
+    unique_code?: number
+    currency?: string
+    plan?: string
+    checkout_url?: string | null
+    qr_string?: string | null
+    paid_at?: string | null
+    expires_at?: string | null
+    is_pro_active?: boolean
+  }
 }
 
 export async function getPaymentMethods(): Promise<PaymentMethodsResponse> {
@@ -928,8 +959,8 @@ export async function getPaymentMethods(): Promise<PaymentMethodsResponse> {
 
 export async function createCheckoutSession(
   plan = 'pro',
-  provider = 'duitku',
-  paymentMethod = 'SP',
+  provider = 'qrisgate',
+  paymentMethod = 'QRIS',
 ): Promise<CheckoutSessionResponse> {
   return apiFetch<CheckoutSessionResponse>('/billing/checkout', {
     method: 'POST',
@@ -950,6 +981,12 @@ export async function getTransactionStatus(
   id: number | string,
 ): Promise<TransactionStatusResponse> {
   return apiFetch<TransactionStatusResponse>(`/billing/transactions/${id}/status`)
+}
+
+export async function getOrderStatus(
+  id: number | string,
+): Promise<TransactionStatusResponse> {
+  return apiFetch<TransactionStatusResponse>(`/api/v1/transactions/${id}`)
 }
 
 

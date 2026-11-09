@@ -105,17 +105,17 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
     }
   }, [])
 
-  // Handle return flow from gateway redirect (e.g. Duitku returnUrl)
+  // Handle return flow from gateway redirect (e.g. QRISGate returnUrl)
   useEffect(() => {
     if (typeof window === 'undefined') return
     const params = new URLSearchParams(window.location.search)
-    const checkoutId = params.get('checkout_id') || params.get('merchantOrderId')
+    const checkoutId = params.get('checkout_id') || params.get('merchantOrderId') || params.get('external_order_id')
 
     if (!checkoutId) return
 
     setRedirectNotice({
       type: 'pending',
-      message: 'Memverifikasi status pembayaran dengan gateway Duitku...',
+      message: 'Memverifikasi status pembayaran dengan gateway pembayaran...',
       checkoutId,
     })
 
@@ -161,7 +161,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           window.clearInterval(pollInterval)
           setRedirectNotice({
             type: 'pending',
-            message: 'Pembayaran masih diproses. Gateway Duitku sedang memproses transaksi Anda. Akun Pro akan aktif otomatis setelah terkonfirmasi.',
+            message: 'Pembayaran masih diproses. Gateway pembayaran sedang memproses transaksi Anda. Akun Pro akan aktif otomatis setelah terkonfirmasi.',
             checkoutId,
           })
           fetchTransactions()

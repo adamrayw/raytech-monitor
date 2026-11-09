@@ -175,22 +175,17 @@ export function UpgradeModal({
   if (!isOpen) return null
 
   const handleProceed = async () => {
-    if (!selectedMethod) {
-      setError('Silakan pilih salah satu metode pembayaran terlebih dahulu.')
-      return
-    }
-
     setLoading(true)
     setError(null)
     try {
-      // Duitku is the only active payment gateway; send chosen method code
-      const session = await createCheckoutSession('pro', 'duitku', selectedMethod.code)
-      if (!session || !session.transaction_id) {
-        throw new Error('Gagal mendapatkan sesi pembayaran dari gateway Duitku.')
+      // QRISGate is the sole active payment provider
+      const session = await createCheckoutSession('pro', 'qrisgate', selectedMethod?.code || 'QRIS')
+      const targetUrl = session?.checkout_url || session?.data?.checkout_url
+      if (!targetUrl) {
+        throw new Error('Gagal mendapatkan tautan pembayaran dari QRISGate.')
       }
-      setDuitkuSession(session)
-      setStep('payment')
-      setLoading(false)
+      // Per official specification: redirect directly to checkout_url
+      window.location.href = targetUrl
     } catch (err) {
       const msg =
         err instanceof Error
@@ -259,8 +254,8 @@ export function UpgradeModal({
                 UPGRADE TO PRO
               </span>
               {isSandbox && (
-                <span className="font-mono text-[9px] tracking-widest px-2 py-0.5 rounded-[2px] bg-amber-500/10 border border-amber-500/30 text-amber-400 uppercase">
-                  DUITKU SANDBOX / TEST MODE
+                <span className="font-mono text-[9px] tracking-widest px-2 py-0.5 rounded-[2px] bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)] uppercase">
+                  QRISGATE GATEWAY
                 </span>
               )}
             </div>
@@ -276,7 +271,7 @@ export function UpgradeModal({
             </h3>
             <p className="text-xs text-[var(--muted)] m-0 mt-0.5">
               {step === 'select'
-                ? 'Pilih metode pembayaran resmi Duitku yang Anda kehendaki.'
+                ? 'Selesaikan pembayaran cepat & aman melalui gateway resmi QRISGate.'
                 : step === 'payment'
                 ? 'Selesaikan pembayaran menggunakan detail instruksi resmi di bawah ini.'
                 : 'Langganan Pro Anda telah diperpanjang selama 30 hari.'}
@@ -304,7 +299,7 @@ export function UpgradeModal({
                   {PRO_PLAN.name} Plan
                 </span>
                 <span className="text-xs text-[var(--muted)]">
-                  Akses Pro 30 hari • Pembayaran sekali bayar tanpa langganan berulang
+                  Akses Pro 30 hari • Pembayaran QRIS sekali bayar tanpa langganan berulang
                 </span>
               </div>
               <div className="text-right">
@@ -317,21 +312,6 @@ export function UpgradeModal({
               </div>
             </div>
 
-            {/* Sandbox Notice (Derived dynamically from backend) */}
-            {isSandbox && (
-              <div className="mb-4 p-3 rounded-[var(--radius)] border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200 flex items-start gap-2.5">
-                <ShieldCheck size={16} className="text-amber-400 shrink-0 mt-0.5" />
-                <div className="leading-relaxed text-[11px]">
-                  <strong className="text-amber-300 block mb-0.5">
-                    Transaksi Sandbox / Lingkungan Pengujian
-                  </strong>
-                  <span>
-                    Transaksi ini menggunakan lingkungan pengujian Duitku dan tidak memproses pembayaran nyata. Reviewer dapat menguji alur pembayaran secara penuh menggunakan simulator.
-                  </span>
-                </div>
-              </div>
-            )}
-
             {/* Payment Method Grouped Selector */}
             <div className="mb-4">
               <div className="flex items-center justify-between mb-2">
@@ -339,7 +319,7 @@ export function UpgradeModal({
                   PILIH METODE PEMBAYARAN
                 </span>
                 <span className="text-[10px] text-[var(--muted)] font-mono">
-                  Gateway: Duitku Resmi
+                  Gateway: QRISGate Resmi
                 </span>
               </div>
 
@@ -347,7 +327,7 @@ export function UpgradeModal({
                 <div className="p-8 text-center rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/40">
                   <Loader2 size={20} className="animate-spin text-[var(--cyan)] mx-auto mb-2" />
                   <span className="text-xs text-[var(--muted)]">
-                    Memuat saluran pembayaran aktif dari Duitku...
+                    Memuat saluran pembayaran aktif dari QRISGate...
                   </span>
                 </div>
               ) : paymentMethods.length === 0 ? (
@@ -652,7 +632,7 @@ export function UpgradeModal({
                 {loading ? (
                   <>
                     <Loader2 size={13} className="animate-spin" />
-                    <span>Menghubungi Duitku...</span>
+                    <span>Mengarahkan ke QRISGate...</span>
                   </>
                 ) : !checkoutAllowed ? (
                   <span>Akses Sandbox Terbatas</span>
