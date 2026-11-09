@@ -68,6 +68,13 @@ export function Hero({ user }: HeroProps) {
             <span>{user ? 'Go to Dashboard' : 'Start Monitoring Free'}</span>
             <ArrowRight size={15} />
           </button>
+
+          <a
+            href="#pricing"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[var(--radius)] text-xs sm:text-sm font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] hover:border-[var(--line)] bg-[var(--panel-2)]/60 transition-colors no-underline"
+          >
+            <span>See Pricing</span>
+          </a>
         </div>
 
         {/* Microcopy */}
