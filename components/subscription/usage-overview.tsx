@@ -10,9 +10,10 @@ import { FALLBACK_SUBSCRIPTION_USAGE } from '@/lib/subscription/mock-subscriptio
 interface UsageOverviewProps {
   onUpgrade?: () => void
   refreshKey?: number
+  checkoutAllowed?: boolean
 }
 
-export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
+export function UsageOverview({ onUpgrade, refreshKey, checkoutAllowed = false }: UsageOverviewProps) {
   const [usage, setUsage] = useState<SubscriptionUsage>(FALLBACK_SUBSCRIPTION_USAGE)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -235,7 +236,7 @@ export function UsageOverview({ onUpgrade, refreshKey }: UsageOverviewProps) {
                 )}
               </div>
 
-              {isAtLimit && onUpgrade && (
+              {isAtLimit && onUpgrade && checkoutAllowed && (
                 <div className="mt-3 pt-2.5 border-t border-[var(--line)] flex items-center justify-between text-[11px]">
                   <span className="text-[var(--muted)]">Need more?</span>
                   <button

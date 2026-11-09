@@ -34,7 +34,7 @@ export function BillingInformation({ summary }: BillingInformationProps) {
             </span>
           </div>
           <p className="text-xs text-[var(--text)] font-medium m-0">
-            {summary.paymentMethod || 'QRISGate (QRIS)'}
+            {summary.paymentMethod || 'Not provided'}
           </p>
           <span className="text-[11px] text-[var(--muted)] mt-1 block">
             {summary.planId === 'pro'

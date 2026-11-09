@@ -74,7 +74,14 @@ export function UpgradeModal({
       setCopiedVa(false)
       setFreshSubscription(null)
 
-      // Fetch dynamic payment methods from backend
+      if (!checkoutAllowed) {
+        setPaymentMethods([])
+        setCategories([])
+        setSelectedMethod(null)
+        setLoadingMethods(false)
+        return
+      }
+
       setLoadingMethods(true)
       getPaymentMethods()
         .then((res) => {
@@ -99,7 +106,7 @@ export function UpgradeModal({
     } else {
       document.body.style.overflow = ''
     }
-  }, [isOpen])
+  }, [isOpen, checkoutAllowed])
 
   function loggerFallback(err: unknown) {
     if (process.env.NODE_ENV !== 'production') {
@@ -175,6 +182,10 @@ export function UpgradeModal({
   if (!isOpen) return null
 
   const handleProceed = async () => {
+    if (!checkoutAllowed) {
+      setError('Checkout is not available for this account.')
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -314,7 +325,11 @@ export function UpgradeModal({
                 </span>
               </div>
 
-              {loadingMethods ? (
+              {!checkoutAllowed ? (
+                <div className="p-4 rounded-[var(--radius)] border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200">
+                  Checkout is currently unavailable. No payment session can be created.
+                </div>
+              ) : loadingMethods ? (
                 <div className="p-8 text-center rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/40">
                   <Loader2 size={20} className="animate-spin text-[var(--cyan)] mx-auto mb-2" />
                   <span className="text-xs text-[var(--muted)]">
@@ -585,9 +600,9 @@ export function UpgradeModal({
               <button
                 type="button"
                 onClick={handleProceed}
-                disabled={loading || !selectedMethod}
+                disabled={loading || !selectedMethod || !checkoutAllowed}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium transition-colors border-0 ${
-                  !selectedMethod
+                  !selectedMethod || !checkoutAllowed
                     ? 'bg-[var(--panel-2)] text-[var(--muted)] border border-[var(--line)] cursor-not-allowed opacity-60'
                     : 'text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] cursor-pointer disabled:opacity-75 disabled:cursor-wait'
                 }`}

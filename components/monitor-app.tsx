@@ -24,6 +24,7 @@ import {
   Plus,
   RefreshCw,
   Server,
+  ServerCog,
   ShieldAlert,
   ShieldCheck,
   Sliders,
@@ -85,6 +86,7 @@ import SettingsView from '@/components/settings-view'
 import StatusPagesView from '@/components/status-pages-view'
 import { BillingView, ProBadge } from '@/components/subscription'
 import { OnboardingBanner } from '@/components/onboarding-banner'
+import AdminView from '@/components/admin-view'
 
 const statusMeta: Record<MonitorStatus, { label: string; className: string }> = {
   operational: { label: 'Operational', className: 'status-operational' },
@@ -284,8 +286,10 @@ export default function MonitorApp({
   }, [refreshNotifications])
 
   const page =
-    pathname === '/settings/billing'
-      ? 'billing'
+    pathname === '/admin'
+      ? 'admin'
+      : pathname === '/settings/billing'
+        ? 'billing'
       : pathname === '/monitors'
         ? 'monitors'
         : pathname === '/incidents'
@@ -311,7 +315,9 @@ export default function MonitorApp({
               ? 'Settings'
               : page === 'billing'
                 ? 'Billing & Plan'
-                : 'Monitor detail'
+                : page === 'admin'
+                  ? 'Administration'
+                  : 'Monitor detail'
 
   return (
     <div className="app-shell">
@@ -410,6 +416,19 @@ export default function MonitorApp({
             <CreditCard size={16} />
             Billing &amp; Plan
           </button>
+          {user.is_admin && (
+            <button
+              type="button"
+              className={page === 'admin' ? 'active' : ''}
+              onClick={() => {
+                router.push('/admin')
+                setMobileNav(false)
+              }}
+            >
+              <ServerCog size={16} />
+              Administration
+            </button>
+          )}
         </nav>
 
         <div className="sidebar-foot">
@@ -647,6 +666,7 @@ export default function MonitorApp({
           {page === 'billing' && (
             <BillingView user={user} onShowToast={showToast} />
           )}
+          {page === 'admin' && <AdminView user={user} />}
           {page === 'detail' && (
             <Detail
               id={pathname.split('/')[2]}

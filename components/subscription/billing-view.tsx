@@ -17,7 +17,7 @@ import {
 import {
   getBillingTransactions,
   getSubscription,
-  getTransactionStatus,
+  getBillingOrder,
   PaymentTransactionItem,
   SubscriptionResponse,
   User,
@@ -51,6 +51,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
   const [transactions, setTransactions] = useState<PaymentTransactionItem[]>([])
   const [loading, setLoading] = useState(true)
   const [txLoading, setTxLoading] = useState(false)
+  const [txError, setTxError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [redirectNotice, setRedirectNotice] = useState<RedirectNotice | null>(null)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -72,12 +73,17 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
 
   const fetchTransactions = () => {
     setTxLoading(true)
+    setTxError(null)
     getBillingTransactions(20, 0)
       .then((res) => {
         setTransactions(res.items || [])
       })
-      .catch(() => {
-        // Keep existing transactions
+      .catch((requestError) => {
+        setTxError(
+          requestError instanceof Error
+            ? requestError.message
+            : 'Unable to load billing history.',
+        )
       })
       .finally(() => {
         setTxLoading(false)
@@ -125,7 +131,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
     const pollInterval = window.setInterval(async () => {
       attempts += 1
       try {
-        const res = await getTransactionStatus(checkoutId)
+        const res = await getBillingOrder(checkoutId)
         // Strict: ONLY res.status === 'PAID' indicates verified payment!
         if (res.status === 'PAID') {
           window.clearInterval(pollInterval)
@@ -176,8 +182,12 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
     return () => window.clearInterval(pollInterval)
   }, [onShowToast])
 
+  const checkoutAllowed = Boolean(
+    subData?.checkout_allowed ?? subData?.billing_summary?.checkout_allowed,
+  )
+
   const handleOpenUpgrade = () => {
-    setIsUpgradeOpen(true)
+    if (checkoutAllowed) setIsUpgradeOpen(true)
   }
 
   const effectivePlanId = subData?.plan || 'free'
@@ -313,10 +323,15 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
         remainingSeconds={subData?.remaining_seconds ?? undefined}
         isExpiredPro={subData?.is_expired_pro}
         autoRenew={subData?.auto_renew ?? false}
+        checkoutAllowed={checkoutAllowed}
       />
 
       {/* Section B: Usage Overview */}
-      <UsageOverview onUpgrade={handleOpenUpgrade} refreshKey={refreshKey} />
+      <UsageOverview
+        onUpgrade={handleOpenUpgrade}
+        refreshKey={refreshKey}
+        checkoutAllowed={checkoutAllowed}
+      />
 
       {/* Section C: Available Plans (Pricing Cards) */}
       <section className="space-y-4">
@@ -338,11 +353,13 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
             isCurrent={!isPro}
             isUserOnHigherPlan={isPro}
             onUpgrade={handleOpenUpgrade}
+            checkoutAllowed={checkoutAllowed}
           />
           <PricingCard
             plan={PRO_PLAN}
             isCurrent={isPro}
             onUpgrade={handleOpenUpgrade}
+            checkoutAllowed={checkoutAllowed}
           />
         </div>
       </section>
@@ -357,6 +374,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
       <BillingHistory
         transactions={transactions}
         loading={txLoading}
+        error={txError}
         onRefresh={fetchTransactions}
       />
 
@@ -370,7 +388,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           fetchTransactions()
           onShowToast('Pro subscription activated successfully!')
         }}
-        checkoutAllowed={true}
+        checkoutAllowed={checkoutAllowed}
       />
     </div>
   )

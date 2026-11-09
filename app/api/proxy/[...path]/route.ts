@@ -39,10 +39,10 @@ async function handleProxy(req: NextRequest, { params }: { params: Promise<{ pat
     res.headers.forEach((val, key) => {
       const lower = key.toLowerCase()
       if (lower === 'set-cookie') {
-        // Rewrite cookie attributes for localhost compatibility if needed
-        const sanitized = val
-          .replace(/Domain=[^;]+;?/gi, '')
-          .replace(/Secure;?/gi, '')
+        const isLocalHttp = req.nextUrl.protocol === 'http:'
+          && ['localhost', '127.0.0.1'].includes(req.nextUrl.hostname)
+        let sanitized = val.replace(/Domain=[^;]+;?/gi, '')
+        if (isLocalHttp) sanitized = sanitized.replace(/Secure;?/gi, '')
         responseHeaders.append('Set-Cookie', sanitized)
       } else if (!['content-encoding', 'content-length'].includes(lower)) {
         responseHeaders.set(key, val)

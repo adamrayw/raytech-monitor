@@ -9,9 +9,10 @@ interface PricingCardProps {
   isCurrent?: boolean
   isUserOnHigherPlan?: boolean
   onUpgrade?: () => void
+  checkoutAllowed?: boolean
 }
 
-export function PricingCard({ plan, isCurrent = false, isUserOnHigherPlan = false, onUpgrade }: PricingCardProps) {
+export function PricingCard({ plan, isCurrent = false, isUserOnHigherPlan = false, onUpgrade, checkoutAllowed = false }: PricingCardProps) {
   const isPro = plan.id === 'pro'
 
   return (
@@ -106,9 +107,10 @@ export function PricingCard({ plan, isCurrent = false, isUserOnHigherPlan = fals
           <button
             type="button"
             onClick={onUpgrade}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[var(--radius)] font-mono text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors border-0"
+            disabled={!checkoutAllowed}
+            className="min-h-11 w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-[var(--radius)] font-mono text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors border-0 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <span>Upgrade to Pro</span>
+            <span>{checkoutAllowed ? 'Upgrade to Pro' : 'Checkout unavailable'}</span>
             <ArrowUpRight size={14} />
           </button>
         )}

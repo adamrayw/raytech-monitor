@@ -15,6 +15,7 @@ import { PaymentTransactionItem } from '@/lib/api'
 interface BillingHistoryProps {
   transactions: PaymentTransactionItem[]
   loading: boolean
+  error?: string | null
   onRefresh?: () => void
 }
 
@@ -43,11 +44,8 @@ function formatDate(dateStr: string | null): string {
 }
 
 function formatPaymentChannel(tx: PaymentTransactionItem): string {
-  if (tx.provider === 'qrisgate') {
-    return `QRISGATE • ${tx.payment_method || 'QRIS'}`
-  }
-
-  return 'PAYMENT GATEWAY'
+  const parts = [tx.provider, tx.payment_method || tx.payment_channel].filter(Boolean)
+  return parts.length > 0 ? parts.join(' • ').toUpperCase() : 'NOT PROVIDED'
 }
 
 function StatusBadge({ status }: { status: PaymentTransactionItem['status'] }) {
@@ -99,6 +97,7 @@ function StatusBadge({ status }: { status: PaymentTransactionItem['status'] }) {
 export function BillingHistory({
   transactions,
   loading,
+  error,
   onRefresh,
 }: BillingHistoryProps) {
   return (
@@ -131,8 +130,16 @@ export function BillingHistory({
         )}
       </div>
 
-      {/* Loading state */}
-      {loading && transactions.length === 0 ? (
+      {error ? (
+        <div className="p-4 border border-[#552b35] bg-[#1d1215] text-xs text-[var(--red)] flex flex-col sm:flex-row sm:items-center gap-3" role="alert">
+          <span className="flex-1">{error}</span>
+          {onRefresh && (
+            <button type="button" onClick={onRefresh} className="min-h-11 px-4 border border-[#74404b] text-[var(--text)] bg-transparent hover:bg-white/5">
+              Retry history
+            </button>
+          )}
+        </div>
+      ) : loading && transactions.length === 0 ? (
         <div className="p-8 text-center text-xs text-[var(--muted)]">
           <RefreshCw size={16} className="animate-spin mx-auto mb-2 text-[var(--cyan)]" />
           <span>Loading billing history...</span>

@@ -14,6 +14,7 @@ interface CurrentPlanProps {
   remainingSeconds?: number
   isExpiredPro?: boolean
   autoRenew?: boolean
+  checkoutAllowed?: boolean
 }
 
 function formatWibDate(isoString: string | null | undefined): string {
@@ -43,6 +44,7 @@ export function CurrentPlan({
   currentPeriodEndWib,
   isExpiredPro,
   autoRenew = false,
+  checkoutAllowed = false,
 }: CurrentPlanProps) {
   const isPro = plan.id === 'pro'
   const isExpired = status === 'expired' || Boolean(isExpiredPro)
@@ -143,9 +145,10 @@ export function CurrentPlan({
             <button
               type="button"
               onClick={onUpgrade}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors cursor-pointer"
+              disabled={!checkoutAllowed}
+              className="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <span>{isExpired ? 'Reactivate Pro' : 'Upgrade to Pro'}</span>
+              <span>{checkoutAllowed ? (isExpired ? 'Reactivate Pro' : 'Upgrade to Pro') : 'Checkout unavailable'}</span>
               <ArrowUpRight size={14} />
             </button>
           ) : (
@@ -157,10 +160,11 @@ export function CurrentPlan({
               <button
                 type="button"
                 onClick={onUpgrade}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line)] hover:border-[var(--line-bright)] bg-transparent transition-colors cursor-pointer"
-                title="Purchases add 30 days to your existing expiration date"
+                disabled={!checkoutAllowed}
+                className="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line)] hover:border-[var(--line-bright)] bg-transparent transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
+                title={checkoutAllowed ? 'Purchases add 30 days to your existing expiration date' : 'Checkout is unavailable'}
               >
-                <span>Extend Pro (+30d)</span>
+                <span>{checkoutAllowed ? 'Extend Pro (+30d)' : 'Checkout unavailable'}</span>
                 <ArrowUpRight size={12} />
               </button>
             </div>

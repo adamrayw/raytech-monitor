@@ -24,6 +24,7 @@ export interface User {
   name?: string
   email?: string
   picture?: string
+  is_admin?: boolean
 }
 
 export interface Monitor {
@@ -984,11 +985,109 @@ export async function getTransactionStatus(
   return apiFetch<TransactionStatusResponse>(`/billing/transactions/${id}/status`)
 }
 
-export async function getOrderStatus(
-  id: number | string,
+export async function getBillingOrder(
+  orderId: number | string,
 ): Promise<TransactionStatusResponse> {
-  return apiFetch<TransactionStatusResponse>(`/api/v1/transactions/${id}`)
+  return apiFetch<TransactionStatusResponse>(
+    `/billing/order/${encodeURIComponent(String(orderId))}`,
+  )
 }
 
+export async function getOrderStatus(
+  orderId: number | string,
+): Promise<TransactionStatusResponse> {
+  return getBillingOrder(orderId)
+}
 
+export type AdminMetricValue = string | number | boolean | null
+export type AdminMetricGroup = Record<string, AdminMetricValue>
 
+export interface AdminOverview {
+  users: AdminMetricGroup
+  payments: AdminMetricGroup
+  subscriptions: AdminMetricGroup
+  monitoring: AdminMetricGroup
+  infrastructure: AdminMetricGroup
+}
+
+export interface AdminPaymentItem {
+  id: string | number
+  external_id?: string | null
+  order_id?: string | null
+  user_id?: string | number | null
+  user_email?: string | null
+  provider?: string | null
+  provider_mode?: string | null
+  mode?: string | null
+  payment_method?: string | null
+  payment_reference?: string | null
+  revenue_classification?: string | null
+  status?: string | null
+  amount?: number | null
+  currency?: string | null
+  paid_at?: string | null
+  created_at?: string | null
+}
+
+export interface AdminUserItem {
+  id: string | number
+  name?: string | null
+  email?: string | null
+  is_admin?: boolean
+  plan?: string | null
+  subscription_status?: string | null
+  pro_expires_at?: string | null
+  monitor_count?: number | null
+  heartbeat_count?: number | null
+  status_page_count?: number | null
+  created_at?: string | null
+  last_login_at?: string | null
+}
+
+export interface AdminPaymentFilters {
+  provider?: string
+  status?: string
+  mode?: string
+  date_from?: string
+  date_to?: string
+  limit?: number
+  offset?: number
+}
+
+function queryString(params: Record<string, string | number | undefined>): string {
+  const query = new URLSearchParams()
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') query.set(key, String(value))
+  })
+  return query.toString()
+}
+
+export async function getAdminOverview(): Promise<AdminOverview> {
+  return apiFetch<AdminOverview>('/admin/overview')
+}
+
+export async function getAdminPayments(
+  filters: AdminPaymentFilters = {},
+): Promise<{ items: AdminPaymentItem[]; count: number }> {
+  const query = queryString({
+    provider: filters.provider,
+    status: filters.status,
+    mode: filters.mode,
+    date_from: filters.date_from,
+    date_to: filters.date_to,
+    limit: filters.limit ?? 20,
+    offset: filters.offset ?? 0,
+  })
+  return apiFetch<{ items: AdminPaymentItem[]; count: number }>(
+    `/admin/payments?${query}`,
+  )
+}
+
+export async function getAdminUsers(
+  limit = 20,
+  offset = 0,
+): Promise<{ items: AdminUserItem[]; count: number }> {
+  return apiFetch<{ items: AdminUserItem[]; count: number }>(
+    `/admin/users?${queryString({ limit, offset })}`,
+  )
+}
