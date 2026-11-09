@@ -806,7 +806,8 @@ export interface SubscriptionResponse {
   cancel_at_period_end: boolean
   legacy_override: boolean
   upgrade_available: boolean
-  sandbox_checkout_allowed?: boolean
+  checkout_allowed?: boolean
+
   entitlements: SubscriptionEntitlements
   billing_summary: SubscriptionBillingSummary
 }
@@ -841,7 +842,7 @@ export async function getSubscriptionPlans(): Promise<{ plans: SubscriptionEntit
 }
 
 // ----------------------------------------------------
-// Billing & Payment Gateways API (Xendit Sandbox)
+// QRISGate Billing & Payment API
 // ----------------------------------------------------
 
 export interface PaymentMethodItem {

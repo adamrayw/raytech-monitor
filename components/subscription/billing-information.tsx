@@ -34,11 +34,11 @@ export function BillingInformation({ summary }: BillingInformationProps) {
             </span>
           </div>
           <p className="text-xs text-[var(--text)] font-medium m-0">
-            {summary.paymentMethod || 'Duitku Sandbox (QRIS)'}
+            {summary.paymentMethod || 'QRISGate (QRIS)'}
           </p>
           <span className="text-[11px] text-[var(--muted)] mt-1 block">
             {summary.planId === 'pro'
-              ? 'One-time checkout via Duitku QRIS.'
+              ? 'One-time checkout via QRISGate.'
               : 'Free tier requires no payment method on file.'}
           </span>
         </div>
@@ -81,7 +81,7 @@ export function BillingInformation({ summary }: BillingInformationProps) {
       <div className="flex items-start gap-2.5 p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/40 text-xs text-[var(--muted)]">
         <ShieldCheck size={15} className="shrink-0 text-[var(--cyan)] mt-0.5" />
         <p className="m-0 leading-relaxed text-[11px]">
-          Raytech Monitor currently processes payments through Duitku Sandbox (Test Mode). Payment via QRIS is supported for simulation. Payments grant 30 days of Pro access without recurring automatic card charges.
+          Raytech Monitor processes real payments securely through QRISGate using QRIS. Each successful payment grants 30 days of Pro access without recurring automatic charges.
         </p>
       </div>
     </section>

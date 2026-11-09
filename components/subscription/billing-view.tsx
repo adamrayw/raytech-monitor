@@ -225,7 +225,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
             Billing &amp; Plan
           </h2>
           <p className="text-xs md:text-sm text-[var(--muted)] m-0">
-            Manage your subscription, inspect monitor usage quotas, and purchase Pro via Xendit Sandbox.
+            Manage your subscription, inspect monitor usage quotas, and purchase Pro securely via QRISGate.
           </p>
         </div>
       </div>

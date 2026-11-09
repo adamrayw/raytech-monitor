@@ -15,7 +15,7 @@ export interface BusinessInfo {
 /**
  * Konfigurasi Informasi Usaha & Kontak Resmi Raytech.
  * Nilai dapat disesuaikan melalui environment variable (.env.local) atau diubah langsung pada file ini.
- * Pastikan data ini selaras dengan dokumen verifikasi merchant Duitku.
+ * Pastikan data ini selaras dengan dokumen verifikasi merchant QRISGate.
  */
 export const businessInfo: BusinessInfo = {
   legalName: process.env.NEXT_PUBLIC_BUSINESS_LEGAL_NAME || 'Raytech Cloud Services',

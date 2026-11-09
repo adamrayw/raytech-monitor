@@ -58,8 +58,8 @@ export function UpgradeModal({
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodItem[]>([])
   const [categories, setCategories] = useState<PaymentMethodsCategory[]>([])
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodItem | null>(null)
-  const [providerMode, setProviderMode] = useState<string>('sandbox')
-  const [duitkuSession, setDuitkuSession] = useState<CheckoutSessionResponse | null>(null)
+
+  const [checkoutSession, setCheckoutSession] = useState<CheckoutSessionResponse | null>(null)
   const [copiedVa, setCopiedVa] = useState(false)
   const [freshSubscription, setFreshSubscription] = useState<SubscriptionResponse | null>(null)
 
@@ -70,7 +70,7 @@ export function UpgradeModal({
       setStep('select')
       setError(null)
       setLoading(false)
-      setDuitkuSession(null)
+      setCheckoutSession(null)
       setCopiedVa(false)
       setFreshSubscription(null)
 
@@ -80,7 +80,7 @@ export function UpgradeModal({
         .then((res) => {
           setPaymentMethods(res.payment_methods || [])
           setCategories(res.categories || [])
-          setProviderMode(res.provider_mode || 'sandbox')
+
           if (res.payment_methods && res.payment_methods.length > 0) {
             // Prefer QRIS ("SP" or "NQ") or first method by default
             const defaultMethod =
@@ -122,17 +122,17 @@ export function UpgradeModal({
     }
   }, [isOpen, onClose, loading])
 
-  // Strict Authoritative Polling for Duitku payment settlement
+  // Strict authoritative polling for payment settlement
   // ONLY transitions to success if backend explicitly returns status === 'PAID'.
   // MUST NEVER infer payment success from is_pro_active or local timers!
   useEffect(() => {
-    if (step !== 'payment' || !duitkuSession?.transaction_id) return
+    if (step !== 'payment' || !checkoutSession?.transaction_id) return
 
     let isMounted = true
 
     const timer = setInterval(async () => {
       try {
-        const res = await getTransactionStatus(duitkuSession.transaction_id)
+        const res = await getTransactionStatus(checkoutSession.transaction_id)
         if (!isMounted) return
 
         // Strict requirement: ONLY res.status === 'PAID' means verified payment!
@@ -170,7 +170,7 @@ export function UpgradeModal({
       isMounted = false
       clearInterval(timer)
     }
-  }, [step, duitkuSession])
+  }, [step, checkoutSession])
 
   if (!isOpen) return null
 
@@ -197,18 +197,17 @@ export function UpgradeModal({
   }
 
   const handleCopyVa = () => {
-    if (duitkuSession?.va_number) {
-      navigator.clipboard.writeText(duitkuSession.va_number)
+    if (checkoutSession?.va_number) {
+      navigator.clipboard.writeText(checkoutSession.va_number)
       setCopiedVa(true)
       setTimeout(() => setCopiedVa(false), 2500)
     }
   }
 
-  const isSandbox = providerMode === 'sandbox'
 
-  const qrImageUrl = duitkuSession?.qr_string
+  const qrImageUrl = checkoutSession?.qr_string
     ? `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-        duitkuSession.qr_string
+        checkoutSession.qr_string
       )}`
     : null
 
@@ -428,23 +427,23 @@ export function UpgradeModal({
         )}
 
         {/* STEP 2: Multi-Payment Channel Render (VA / QRIS / E-Wallet / Hosted) */}
-        {step === 'payment' && duitkuSession && (
+        {step === 'payment' && checkoutSession && (
           <div className="my-4">
             {/* Order Summary Header */}
             <div className="mb-4 p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)] flex items-center justify-between text-xs">
               <div>
                 <span className="font-mono text-[10px] text-[var(--muted)] block">ORDER ID</span>
                 <span className="font-mono text-[11px] text-[var(--cyan)] truncate block max-w-[200px]">
-                  {duitkuSession.external_id}
+                  {checkoutSession.external_id}
                 </span>
                 <span className="text-[10px] text-[var(--muted)] mt-0.5 block">
-                  Metode: <strong className="text-[var(--text)]">{selectedMethod?.name || duitkuSession.payment_method || 'Duitku'}</strong>
+                  Metode: <strong className="text-[var(--text)]">{selectedMethod?.name || checkoutSession.payment_method || 'QRIS'}</strong>
                 </span>
               </div>
               <div className="text-right">
                 <span className="font-mono text-[10px] text-[var(--muted)] block">TOTAL TAGIHAN</span>
                 <span className="font-mono text-base font-semibold text-[var(--text)]">
-                  Rp {duitkuSession.amount.toLocaleString('id-ID')}
+                  Rp {checkoutSession.amount.toLocaleString('id-ID')}
                 </span>
                 <span className="text-[9px] font-mono text-emerald-400 block">
                   30 Hari Akses Pro
@@ -453,7 +452,7 @@ export function UpgradeModal({
             </div>
 
             {/* CHANNEL A: Virtual Account Render */}
-            {duitkuSession.va_number ? (
+            {checkoutSession.va_number ? (
               <div className="p-4 rounded-[var(--radius)] border-2 border-[var(--cyan)]/30 bg-[#0d1c22]/60 mb-4 text-center">
                 <span className="font-mono text-[10px] text-[var(--cyan)] uppercase tracking-wider block mb-1">
                   NOMOR VIRTUAL ACCOUNT ({selectedMethod?.name || 'BANK'})
@@ -461,7 +460,7 @@ export function UpgradeModal({
 
                 <div className="flex items-center justify-center gap-2 my-2">
                   <span className="font-mono text-2xl font-bold tracking-wider text-[var(--text)] select-all">
-                    {duitkuSession.va_number}
+                    {checkoutSession.va_number}
                   </span>
                   <button
                     type="button"
@@ -478,19 +477,6 @@ export function UpgradeModal({
                   Transfer tepat sejumlah tagihan ke nomor Virtual Account di atas melalui ATM, Mobile Banking, atau Internet Banking pilihan Anda.
                 </p>
 
-                {isSandbox && duitkuSession.checkout_url && (
-                  <div className="mt-3 pt-3 border-t border-[var(--cyan)]/20">
-                    <a
-                      href={duitkuSession.checkout_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono bg-[var(--cyan)] text-[var(--bg)] font-medium hover:bg-[#a5f3fc] transition-colors"
-                    >
-                      <span>Simulasikan Pembayaran di Duitku Sandbox</span>
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                )}
               </div>
             ) : qrImageUrl ? (
               /* CHANNEL B: QRIS Barcode Render */
@@ -499,24 +485,13 @@ export function UpgradeModal({
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrImageUrl}
-                    alt="Duitku QRIS"
+                    alt="Kode pembayaran QRISGate"
                     className="w-full h-auto block mx-auto"
                   />
                 </div>
                 <p className="text-[11px] text-[var(--muted)] m-0 mb-3 max-w-sm mx-auto">
-                  Pindai kode QRIS di atas menggunakan aplikasi e-wallet (GoPay, OVO, DANA, BCA, ShopeePay) atau uji via simulator.
+                  Pindai kode QRIS di atas menggunakan aplikasi pembayaran yang mendukung QRIS.
                 </p>
-                {isSandbox && duitkuSession.checkout_url && (
-                  <a
-                    href={duitkuSession.checkout_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono bg-[var(--cyan)] text-[var(--bg)] font-medium hover:bg-[#a5f3fc] transition-colors"
-                  >
-                    <span>Buka Simulator Duitku Sandbox</span>
-                    <ExternalLink size={12} />
-                  </a>
-                )}
               </div>
             ) : (
               /* CHANNEL C: E-Wallet / Card / Hosted Checkout Link */
@@ -528,16 +503,16 @@ export function UpgradeModal({
                   Selesaikan Pembayaran via {selectedMethod?.name || 'Gateway'}
                 </h4>
                 <p className="text-xs text-[var(--muted)] m-0 max-w-md mx-auto mb-4 leading-relaxed">
-                  Silakan buka tautan gateway resmi Duitku untuk mengonfirmasi pembayaran Anda. Status langganan akan diperbarui secara otomatis.
+                  Silakan buka tautan QRISGate untuk menyelesaikan pembayaran Anda. Status langganan akan diperbarui secara otomatis.
                 </p>
-                {duitkuSession.checkout_url && (
+                {checkoutSession.checkout_url && (
                   <a
-                    href={duitkuSession.checkout_url}
+                    href={checkoutSession.checkout_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[var(--radius)] text-xs font-mono font-medium bg-[var(--cyan)] text-black hover:bg-[#a5f3fc] transition-colors"
                   >
-                    <span>Lanjutkan Pembayaran di Duitku</span>
+                    <span>Lanjutkan Pembayaran di QRISGate</span>
                     <ChevronRight size={14} />
                   </a>
                 )}
@@ -547,7 +522,7 @@ export function UpgradeModal({
             {/* Live Authoritative Polling Indicator */}
             <div className="p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/40 flex items-center justify-center gap-2 text-xs font-mono text-[var(--cyan)]">
               <Loader2 size={13} className="animate-spin" />
-              <span>Menunggu pembayaran... Status akan diperbarui otomatis setelah Duitku mengonfirmasi.</span>
+              <span>Menunggu pembayaran... Status akan diperbarui otomatis setelah QRISGate mengonfirmasi.</span>
             </div>
           </div>
         )}
@@ -562,7 +537,7 @@ export function UpgradeModal({
               Pembayaran Berhasil Terverifikasi!
             </h4>
             <p className="text-xs text-[var(--muted)] m-0 max-w-sm mx-auto mb-4">
-              Gateway Duitku telah mengonfirmasi pembayaran Anda. Langganan Pro Anda telah diperpanjang selama 30 hari.
+              QRISGate telah mengonfirmasi pembayaran Anda. Langganan Pro Anda telah diperpanjang selama 30 hari.
             </p>
 
             {/* Authoritative Expiration Box */}

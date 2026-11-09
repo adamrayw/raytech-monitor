@@ -42,6 +42,14 @@ function formatDate(dateStr: string | null): string {
   }
 }
 
+function formatPaymentChannel(tx: PaymentTransactionItem): string {
+  if (tx.provider === 'qrisgate') {
+    return `QRISGATE • ${tx.payment_method || 'QRIS'}`
+  }
+
+  return 'PAYMENT GATEWAY'
+}
+
 function StatusBadge({ status }: { status: PaymentTransactionItem['status'] }) {
   switch (status) {
     case 'PAID':
@@ -191,11 +199,7 @@ export function BillingHistory({
                     {/* Channel / Provider */}
                     <td className="py-3 px-4 whitespace-nowrap">
                       <span className="font-mono text-[10px] text-[var(--muted)] uppercase">
-                        {tx.provider === 'duitku'
-                          ? `DUITKU • ${tx.payment_channel || tx.payment_method || 'PAYMENT'}${tx.provider_mode === 'sandbox' ? ' (SANDBOX)' : ''}`
-                          : tx.provider === 'xendit'
-                          ? `XENDIT • ${tx.payment_channel || 'CHECKOUT'}`
-                          : tx.payment_channel || 'PAYMENT GATEWAY'}
+                        {formatPaymentChannel(tx)}
                       </span>
                     </td>
 

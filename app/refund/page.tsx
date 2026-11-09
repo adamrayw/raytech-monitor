@@ -36,7 +36,7 @@ export default function RefundPage() {
             Anda tidak perlu khawatir tentang tagihan tersembunyi atau lupa membatalkan langganan.
           </li>
           <li>
-            Pembaruan hanya terjadi apabila Anda secara sadar mengklik tombol perpanjang dan menyelesaikan pembayaran faktur baru melalui payment gateway resmi Duitku.
+            Pembaruan hanya terjadi apabila Anda secara sadar mengklik tombol perpanjang dan menyelesaikan pembayaran faktur baru melalui QRISGate.
           </li>
         </ul>
       </section>
