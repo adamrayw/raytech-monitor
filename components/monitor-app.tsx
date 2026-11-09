@@ -463,11 +463,7 @@ export default function MonitorApp({
             <MessageSquareText size={14} aria-hidden="true" />
             Kirim Masukan
           </button>
-          <span className="live-line">
-            <span className="live-dot" />
-            API connected
-          </span>
-          <span className="version">RAYTECH / MONITOR v0.1</span>
+          <span className="version">RAYTECH / MONITOR v1.2</span>
           <button
             type="button"
             onClick={onLogout}

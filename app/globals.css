@@ -21,7 +21,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @keyframes reveal { from { opacity:0; transform:translateY(9px) } to { opacity:1; transform:none } } @keyframes shimmer { from { background-position:200% 0 } to { background-position:-200% 0 } } @keyframes pulse { 50% { opacity:.45 } } @keyframes spin { to { transform:rotate(360deg) } }
 @media (max-width:760px) { .sidebar { position:fixed; z-index:40; inset:0 auto 0 0; transform:translateX(-100%); transition:.25s; box-shadow:20px 0 40px #0008; }.sidebar.mobile-open { transform:none; }.mobile-close,.menu-button { display:grid; }.mobile-close { margin-left:auto; }.topbar { padding:0 18px; gap:15px; }.top-title { flex:1; }.top-title .eyebrow { display:none; }.top-actions { gap:8px; }.user-info,.logout-button { display:none; }.content { padding:40px 18px; }.page-intro { align-items:flex-start; flex-direction:column; margin-bottom:32px; }.page-intro .primary-button { width:100%; }.metrics { grid-template-columns:repeat(2,1fr); }.metric { margin:14px 14px 14px 0; padding:14px 10px 14px 0; }.monitor-row { grid-template-columns:1fr 55px 18px; gap:10px; padding:16px 0; }.monitor-row > .mono:nth-of-type(2),.monitor-row > .muted { display:none; }.table-head { display:none; }.detail-head { align-items:flex-start; flex-direction:column; gap:16px; }.detail-actions { flex-wrap:wrap; }.detail-grid { grid-template-columns:1fr; }.incident-row { grid-template-columns:1fr 18px; gap:12px; }.incident-row > div:not(:first-child) { display:none; }.incident-detail-grid { grid-template-columns:repeat(2,1fr); }.notification-panel { position:fixed; top:65px; left:18px; right:18px; width:auto; }.login-content { padding:42px 24px; }.login-brand { margin-bottom:80px; }.login-content h1 { font-size:50px; }.login-footer { flex-direction:column; gap:8px; }.alert-toast { left:18px; right:18px; bottom:18px; }.advanced-grid { grid-template-columns:1fr; } }
 /* ==================================================== */
-/* Raytech Monitor v0.1 Styles                          */
+/* Raytech Monitor v1.2 Styles                          */
 /* ==================================================== */
 .detail-section { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 24px; }
 .detail-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
@@ -963,6 +963,14 @@ button:disabled,input:disabled,select:disabled,textarea:disabled { cursor: not-a
 }
 
 @media (max-width: 760px) {
+  .notification-panel { position: fixed; top: 68px; right: 12px; left: 12px; width: auto; max-width: none; max-height: calc(100dvh - 80px); }
+  .notification-panel .panel-head { min-width: 0; gap: 12px; }
+  .notification-panel .panel-head strong { min-width: 0; overflow-wrap: anywhere; }
+  .notification-panel .panel-head button { flex: 0 0 auto; min-height: 44px; white-space: normal; text-align: right; }
+  .notification-panel-body,.notice,.notice > span:last-child { min-width: 0; max-width: 100%; }
+  .notice { overflow: hidden; }
+  .notice strong,.notice small { overflow-wrap: anywhere; word-break: break-word; }
+  .notification-panel-foot button { min-height: 44px; white-space: normal; text-align: left; }
   .admin-view { gap: 34px; }
   .admin-intro .admin-refresh { width: 100%; }
   .admin-overview-grid { grid-template-columns: 1fr; }
