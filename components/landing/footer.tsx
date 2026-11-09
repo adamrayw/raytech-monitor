@@ -48,12 +48,6 @@ export function Footer({ user }: FooterProps) {
             How It Works
           </a>
           <a
-            href="#pricing"
-            className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
-          >
-            Pricing
-          </a>
-          <a
             href="#faq"
             className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
           >

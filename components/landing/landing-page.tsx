@@ -9,7 +9,6 @@ import { Features } from './features'
 import { FeatureHighlights } from './feature-highlights'
 import { HowItWorks } from './how-it-works'
 import { StatusPageShowcase } from './status-page-showcase'
-import { PricingSection } from './pricing-section'
 import { FAQSection } from './faq-section'
 import { FinalCTA } from './final-cta'
 import { ContactSection } from './contact-section'
@@ -55,20 +54,17 @@ export default function LandingPage() {
         {/* 7. Public Status Page Showcase */}
         <StatusPageShowcase />
 
-        {/* 8. Pricing */}
-        <PricingSection user={user} />
-
-        {/* 9. FAQ */}
+        {/* 8. FAQ */}
         <FAQSection />
 
-        {/* 10. Final CTA */}
+        {/* 9. Final CTA */}
         <FinalCTA user={user} />
 
-        {/* 11. Contact Information & Operations (Immediately above footer) */}
+        {/* 10. Contact Information & Operations (Immediately above footer) */}
         <ContactSection />
       </main>
 
-      {/* 12. Footer */}
+      {/* 11. Footer */}
       <Footer user={user} />
     </div>
   )
