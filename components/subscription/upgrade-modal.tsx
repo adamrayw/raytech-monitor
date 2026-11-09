@@ -220,7 +220,7 @@ export function UpgradeModal({
       case 'ewallet':
         return <Wallet size={14} className="text-emerald-400" />
       case 'qr':
-        return <QrCode size={14} className="text-sky-400" />
+        return null
       case 'card':
         return <CreditCard size={14} className="text-purple-400" />
       case 'retail':
@@ -271,7 +271,7 @@ export function UpgradeModal({
             </h3>
             <p className="text-xs text-[var(--muted)] m-0 mt-0.5">
               {step === 'select'
-                ? 'Selesaikan pembayaran cepat & aman melalui gateway resmi QRISGate.'
+                ? 'Selesaikan pembayaran cepat & aman menggunakan QRIS.'
                 : step === 'payment'
                 ? 'Selesaikan pembayaran menggunakan detail instruksi resmi di bawah ini.'
                 : 'Langganan Pro Anda telah diperpanjang selama 30 hari.'}
@@ -318,9 +318,6 @@ export function UpgradeModal({
                 <span className="font-mono text-[10px] tracking-widest text-[var(--muted)] uppercase">
                   PILIH METODE PEMBAYARAN
                 </span>
-                <span className="text-[10px] text-[var(--muted)] font-mono">
-                  Gateway: QRISGate Resmi
-                </span>
               </div>
 
               {loadingMethods ? (
@@ -342,12 +339,14 @@ export function UpgradeModal({
 
                     return (
                       <div key={cat.key} className="space-y-1.5">
-                        <div className="flex items-center gap-1.5 px-1 font-mono text-[10px] text-[var(--muted)] uppercase tracking-wider">
-                          {getCategoryIcon(cat.key)}
-                          <span>{cat.label}</span>
-                        </div>
+                        {getCategoryIcon(cat.key) !== null && (
+                          <div className="flex items-center gap-1.5 px-1 font-mono text-[10px] text-[var(--muted)] uppercase tracking-wider">
+                            {getCategoryIcon(cat.key)}
+                            <span>{cat.label}</span>
+                          </div>
+                        )}
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-1 gap-1.5">
                           {catMethods.map((method) => {
                             const isSelected = selectedMethod?.code === method.code
                             return (
@@ -362,21 +361,15 @@ export function UpgradeModal({
                                 }`}
                               >
                                 <div className="flex items-center gap-2 min-w-0">
-                                  {method.image_url ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                      src={method.image_url}
-                                      alt={method.name}
-                                      className="w-8 h-5 object-contain rounded bg-white/90 p-0.5 shrink-0"
-                                    />
-                                  ) : (
-                                    <div className="w-8 h-5 rounded bg-white/10 flex items-center justify-center shrink-0 text-[10px] font-mono text-[var(--muted)]">
-                                      {method.code}
-                                    </div>
-                                  )}
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src="/assets/qris-logo.jpg"
+                                    alt="QRIS"
+                                    className="w-10 h-6 object-contain rounded bg-white/90 p-0.5 shrink-0"
+                                  />
                                   <div className="truncate">
                                     <span className="block text-xs font-medium truncate">
-                                      {method.name}
+                                      QRIS (Semua E-Wallet & Mobile Banking)
                                     </span>
                                     {method.fee > 0 ? (
                                       <span className="text-[10px] text-[var(--muted)] font-mono">
