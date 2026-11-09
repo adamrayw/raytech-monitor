@@ -7,10 +7,11 @@ import { SubscriptionPlan } from '@/lib/subscription/types'
 interface PricingCardProps {
   plan: SubscriptionPlan
   isCurrent?: boolean
+  isUserOnHigherPlan?: boolean
   onUpgrade?: () => void
 }
 
-export function PricingCard({ plan, isCurrent = false, onUpgrade }: PricingCardProps) {
+export function PricingCard({ plan, isCurrent = false, isUserOnHigherPlan = false, onUpgrade }: PricingCardProps) {
   const isPro = plan.id === 'pro'
 
   return (
@@ -91,6 +92,15 @@ export function PricingCard({ plan, isCurrent = false, onUpgrade }: PricingCardP
             className="w-full py-2.5 px-4 rounded-[var(--radius)] font-mono text-xs text-[var(--muted)] border border-[var(--line-bright)] bg-[var(--panel-2)]/50 cursor-default opacity-80"
           >
             Current Plan
+          </button>
+        ) : isUserOnHigherPlan ? (
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            className="w-full py-2.5 px-4 rounded-[var(--radius)] font-mono text-xs text-[var(--muted)] border border-[var(--line-bright)] bg-[var(--panel-2)]/50 cursor-default opacity-50"
+          >
+            —
           </button>
         ) : (
           <button

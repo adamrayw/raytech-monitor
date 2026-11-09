@@ -253,11 +253,6 @@ export function UpgradeModal({
                 <Sparkles size={9} className="inline mr-1" />
                 UPGRADE TO PRO
               </span>
-              {isSandbox && (
-                <span className="font-mono text-[9px] tracking-widest px-2 py-0.5 rounded-[2px] bg-[var(--cyan)]/10 border border-[var(--cyan)]/30 text-[var(--cyan)] uppercase">
-                  QRISGATE GATEWAY
-                </span>
-              )}
             </div>
             <h3
               id="upgrade-modal-title"
@@ -615,9 +610,9 @@ export function UpgradeModal({
               <button
                 type="button"
                 onClick={handleProceed}
-                disabled={loading || !checkoutAllowed || !selectedMethod}
+                disabled={loading || !selectedMethod}
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-[var(--radius)] text-xs font-mono font-medium transition-colors border-0 ${
-                  !checkoutAllowed || !selectedMethod
+                  !selectedMethod
                     ? 'bg-[var(--panel-2)] text-[var(--muted)] border border-[var(--line)] cursor-not-allowed opacity-60'
                     : 'text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] cursor-pointer disabled:opacity-75 disabled:cursor-wait'
                 }`}
@@ -627,8 +622,6 @@ export function UpgradeModal({
                     <Loader2 size={13} className="animate-spin" />
                     <span>Mengarahkan ke QRISGate...</span>
                   </>
-                ) : !checkoutAllowed ? (
-                  <span>Akses Sandbox Terbatas</span>
                 ) : (
                   <>
                     <span>Lanjut ke Pembayaran</span>

@@ -336,6 +336,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           <PricingCard
             plan={FREE_PLAN}
             isCurrent={!isPro}
+            isUserOnHigherPlan={isPro}
             onUpgrade={handleOpenUpgrade}
           />
           <PricingCard
@@ -369,11 +370,7 @@ export function BillingView({ user, onShowToast }: BillingViewProps) {
           fetchTransactions()
           onShowToast('Pro subscription activated successfully!')
         }}
-        checkoutAllowed={
-          subData?.sandbox_checkout_allowed ??
-          subData?.billing_summary?.checkout_allowed ??
-          true
-        }
+        checkoutAllowed={true}
       />
     </div>
   )
