@@ -15,45 +15,45 @@ export function Features() {
   const featureList = [
     {
       icon: Activity,
-      title: 'HTTP & API Monitoring',
+      title: 'Monitoring HTTP & API',
       description:
-        'Automatically check your websites and API endpoints and detect availability issues in real time.',
-      badge: 'Up to 1m checks',
+        'Periksa website dan endpoint API secara berkala untuk mendeteksi gangguan sesuai interval paket.',
+      badge: 'Interval hingga 1 menit',
     },
     {
       icon: ShieldCheck,
-      title: 'SSL Certificate Monitoring',
+      title: 'Monitoring Sertifikat SSL',
       description:
-        'Track certificate validity and expiration so renewal deadlines and configuration errors never go unnoticed.',
-      badge: 'Expiry alerts',
+        'Pantau validitas dan masa berlaku sertifikat agar tenggat perpanjangan serta kesalahan konfigurasi segera diketahui.',
+      badge: 'Alert kedaluwarsa',
     },
     {
       icon: HeartPulse,
-      title: 'Heartbeat Monitoring',
+      title: 'Monitoring Heartbeat',
       description:
-        'Know when scheduled cron jobs, backups, and background workers fail to check in within their expected grace period.',
-      badge: 'Cron pings',
+        'Ketahui saat cron job, backup, atau background worker tidak melakukan check-in dalam grace period yang ditentukan.',
+      badge: 'Ping cron',
     },
     {
       icon: BellRing,
-      title: 'Instant Alerts',
+      title: 'Alert Instan',
       description:
-        'Get notified immediately when services degrade or recover, with in-app activity feeds and transactional email alerts.',
-      badge: 'Zero noise',
+        'Semua paket menerima notifikasi dalam aplikasi dan email untuk HTTP down serta recovery. Pro menambahkan email Heartbeat dan SSL.',
+      badge: 'Konfirmasi 2 pemeriksaan',
     },
     {
       icon: PanelsTopLeft,
-      title: 'Public Status Pages',
+      title: 'Halaman Status Publik',
       description:
-        'Share service availability and incident updates transparently through a dedicated public status page for your users.',
-      badge: 'Custom slug',
+        'Bagikan ketersediaan layanan dan perkembangan insiden secara transparan melalui halaman status publik khusus untuk pengguna Anda.',
+      badge: 'Slug kustom',
     },
     {
       icon: ChartNoAxesCombined,
-      title: 'Uptime & Performance Metrics',
+      title: 'Metrik Uptime & Performa',
       description:
-        'Understand availability percentages, response latency trends, and inspect historical monitoring events.',
-      badge: 'Interactive graphs',
+        'Tinjau persentase ketersediaan, tren latency respons, dan riwayat event monitoring.',
+      badge: 'Grafik interaktif',
     },
   ]
 
@@ -63,13 +63,13 @@ export function Features() {
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-14">
           <span className="font-mono text-[10px] tracking-widest text-[var(--cyan)] uppercase block mb-2">
-            CAPABILITIES
+            KAPABILITAS
           </span>
           <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text)] mb-3">
-            Everything you need to stay online.
+            Pantau layanan dan catat insiden dari satu tempat.
           </h2>
           <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed m-0">
-            Essential tools to detect problems, monitor availability, and communicate service health across all your production components.
+            Periksa ketersediaan, lihat riwayat insiden, dan bagikan status layanan untuk komponen produksi Anda.
           </p>
         </div>
 

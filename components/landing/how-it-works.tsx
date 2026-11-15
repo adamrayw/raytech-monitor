@@ -8,23 +8,23 @@ export function HowItWorks() {
     {
       num: '01',
       icon: PlusCircle,
-      title: 'Add your service',
+      title: 'Tambahkan layanan Anda',
       description:
-        'Enter a website or API URL, or configure a heartbeat monitor for a background cron job with ease.',
+        'Masukkan URL website atau API, atau atur monitor Heartbeat untuk background cron job.',
     },
     {
       num: '02',
       icon: Radio,
-      title: 'We monitor it',
+      title: 'Kami memantaunya',
       description:
-        'Raytech Monitor continuously tests availability, verifies SSL certificates, and tracks response latency around the clock.',
+        'Raytech Monitor memeriksa ketersediaan dan latency sesuai interval paket. Pemantauan sertifikat SSL tersedia pada paket Pro.',
     },
     {
       num: '03',
       icon: BellCheck,
-      title: 'Stay informed',
+      title: 'Tetap dapatkan informasi',
       description:
-        'Review incident root causes, receive instant email notifications on failure, and publish live public status pages.',
+        'Tinjau penyebab insiden dan publikasikan halaman status. Semua paket mendapat notifikasi dalam aplikasi, sedangkan email tersedia pada Pro.',
     },
   ]
 
@@ -34,13 +34,13 @@ export function HowItWorks() {
         {/* Section Header */}
         <div className="text-center max-w-2xl mx-auto mb-16">
           <span className="font-mono text-[10px] tracking-widest text-[var(--cyan)] uppercase block mb-2">
-            WORKFLOW
+            ALUR KERJA
           </span>
           <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text)] mb-3">
-            Monitoring in three simple steps.
+            Mulai monitoring dalam tiga langkah sederhana.
           </h2>
           <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed m-0">
-            Get started without complex agent installations or infrastructure changes.
+            Mulai tanpa instalasi agent yang rumit atau perubahan infrastruktur.
           </p>
         </div>
 

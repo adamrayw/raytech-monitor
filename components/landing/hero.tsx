@@ -43,19 +43,19 @@ export function Hero({ user }: HeroProps) {
         {/* Eyebrow */}
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-[2px] border border-[var(--cyan)]/30 bg-[var(--cyan)]/5 text-[var(--cyan)] font-mono text-[10px] tracking-widest uppercase mb-6">
           <Terminal size={12} />
-          <span>WEBSITE &amp; INFRASTRUCTURE MONITORING</span>
+          <span>PEMANTAUAN WEBSITE DAN INFRASTRUKTUR</span>
         </div>
 
         {/* Primary Headline */}
         <h1 className="text-4xl sm:text-5xl md:text-6xl font-medium tracking-tight text-[var(--text)] leading-[1.08] mb-5">
-          Know when your
+          Ketahui saat layanan Anda
           <br />
-          <span className="text-[var(--cyan)]">services go down.</span>
+          <span className="text-[var(--cyan)]">mengalami gangguan.</span>
         </h1>
 
         {/* Supporting text */}
         <p className="text-sm sm:text-base text-[var(--muted)] max-w-xl mx-auto leading-relaxed mb-8">
-          Monitor websites, APIs, SSL certificates, and background jobs in one place. Detect outages, receive instant alerts, and keep your users informed.
+          Pantau website, API, sertifikat SSL, dan background job dalam satu tempat. Raytech Monitor mencatat insiden dan membantu Anda memberi kabar kepada pengguna.
         </p>
 
         {/* Action Buttons */}
@@ -65,7 +65,7 @@ export function Hero({ user }: HeroProps) {
             onClick={handleStart}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-[var(--radius)] text-xs sm:text-sm font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-all border-0 shadow-lg shadow-[var(--cyan)]/10 cursor-pointer"
           >
-            <span>{user ? 'Go to Dashboard' : 'Start Monitoring Free'}</span>
+            <span>{user ? 'Buka Dasbor' : 'Mulai Pantau Gratis'}</span>
             <ArrowRight size={15} />
           </button>
 
@@ -73,14 +73,14 @@ export function Hero({ user }: HeroProps) {
             href="#pricing"
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[var(--radius)] text-xs sm:text-sm font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] hover:border-[var(--line)] bg-[var(--panel-2)]/60 transition-colors no-underline"
           >
-            <span>See Pricing</span>
+            <span>Lihat Harga</span>
           </a>
         </div>
 
         {/* Microcopy */}
         <div className="flex items-center gap-2 mt-4 text-[11px] font-mono text-[var(--faint)]">
           <ShieldCheck size={13} className="text-[var(--muted)]" />
-          <span>No credit card required &bull; Free tier forever &bull; Quick setup with Google sign-in</span>
+          <span>Tanpa kartu kredit &bull; Paket Free tanpa batas waktu &bull; Masuk dengan akun Google</span>
         </div>
       </div>
     </section>

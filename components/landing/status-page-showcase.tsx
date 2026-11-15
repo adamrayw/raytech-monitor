@@ -10,13 +10,13 @@ export function StatusPageShowcase() {
       <div className="max-w-6xl mx-auto">
         <div className="text-center max-w-2xl mx-auto mb-14">
           <span className="font-mono text-[10px] tracking-widest text-[var(--cyan)] uppercase block mb-2">
-            PUBLIC TRANSPARENCY
+            TRANSPARANSI PUBLIK
           </span>
           <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text)] mb-3">
-            Keep your users in the loop.
+            Pastikan pengguna selalu mendapat informasi.
           </h2>
           <p className="text-xs sm:text-sm text-[var(--muted)] leading-relaxed m-0">
-            Share a clear, public view of your service health, availability history, and recent incidents under your own custom URL slug.
+            Bagikan kondisi layanan, riwayat ketersediaan, dan insiden terbaru secara terbuka melalui slug URL kustom Anda.
           </p>
         </div>
 
@@ -27,16 +27,16 @@ export function StatusPageShowcase() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <span className="font-mono text-[10px] text-[var(--cyan)] uppercase tracking-widest block mb-1">
-                  STATUS.RAYTECH.CLOUD/STATUS/DEMO
+                  MONITOR.RAYTECH.CLOUD/STATUS/RAYTECH-OPERATIONAL &middot; CONTOH TAMPILAN, BUKAN DATA OPERASIONAL
                 </span>
                 <h3 className="text-xl sm:text-2xl font-medium text-[var(--text)] m-0">
-                  Raytech Platform Operational Status
+                  Status Operasional Platform Raytech
                 </h3>
               </div>
 
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius)] bg-[var(--green)]/10 border border-[var(--green)]/30 text-[var(--green)] font-mono text-xs self-start sm:self-auto">
                 <span className="w-2 h-2 rounded-full bg-[var(--green)] animate-pulse" />
-                <span>All Systems Operational</span>
+                <span>Contoh: Semua Sistem Beroperasi</span>
               </div>
             </div>
           </div>
@@ -47,10 +47,10 @@ export function StatusPageShowcase() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[var(--text)]">
-                  Signal Processing API &amp; WebSocket Gateway
+                  API Pemrosesan Sinyal &amp; Gateway WebSocket
                 </span>
                 <span className="font-mono text-[11px] text-[var(--green)]">
-                  Operational &middot; 99.99%
+                  Beroperasi &middot; 99,99%
                 </span>
               </div>
               {/* 90-day history bar */}
@@ -59,7 +59,7 @@ export function StatusPageShowcase() {
                   <div
                     key={i}
                     className="flex-1 h-full rounded-[1px] bg-[var(--green)] opacity-90 hover:opacity-100 transition-opacity"
-                    title={`Day -${45 - i}: 100% Operational`}
+                    title={`${45 - i} hari lalu: 100% Beroperasi`}
                   />
                 ))}
               </div>
@@ -69,10 +69,10 @@ export function StatusPageShowcase() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[var(--text)]">
-                  Web Application &amp; Customer Portal
+                  Aplikasi Web &amp; Portal Pelanggan
                 </span>
                 <span className="font-mono text-[11px] text-[var(--green)]">
-                  Operational &middot; 99.98%
+                  Beroperasi &middot; 99,98%
                 </span>
               </div>
               <div className="flex items-center gap-1 h-5 w-full bg-[var(--panel-2)] p-1 rounded-[2px]">
@@ -84,8 +84,8 @@ export function StatusPageShowcase() {
                     } opacity-90 hover:opacity-100 transition-opacity`}
                     title={
                       i === 38
-                        ? 'Day -7: 99.4% (Minor latency spike)'
-                        : `Day -${45 - i}: 100% Operational`
+                        ? '7 hari lalu: 99,4% (lonjakan latency ringan)'
+                        : `${45 - i} hari lalu: 100% Beroperasi`
                     }
                   />
                 ))}
@@ -96,10 +96,10 @@ export function StatusPageShowcase() {
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[var(--text)]">
-                  Database &amp; Async Job Queue
+                  Database &amp; Antrean Async Job
                 </span>
                 <span className="font-mono text-[11px] text-[var(--green)]">
-                  Operational &middot; 100.0%
+                  Beroperasi &middot; 100,0%
                 </span>
               </div>
               <div className="flex items-center gap-1 h-5 w-full bg-[var(--panel-2)] p-1 rounded-[2px]">
@@ -107,7 +107,7 @@ export function StatusPageShowcase() {
                   <div
                     key={i}
                     className="flex-1 h-full rounded-[1px] bg-[var(--green)] opacity-90 hover:opacity-100 transition-opacity"
-                    title={`Day -${45 - i}: 100% Operational`}
+                    title={`${45 - i} hari lalu: 100% Beroperasi`}
                   />
                 ))}
               </div>
@@ -116,17 +116,17 @@ export function StatusPageShowcase() {
             {/* Recent Incidents Box */}
             <div className="pt-4 border-t border-[var(--line)]">
               <span className="font-mono text-[10px] text-[var(--muted)] uppercase tracking-wider block mb-2">
-                PAST 30 DAYS INCIDENTS
+                INSIDEN 30 HARI TERAKHIR
               </span>
               <div className="p-3.5 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 size={15} className="text-[var(--green)] shrink-0" />
                   <span className="text-[var(--text)]">
-                    All monitored services operated normally with no major outages recorded.
+                    Contoh tampilan saat seluruh layanan beroperasi normal tanpa gangguan besar.
                   </span>
                 </div>
                 <span className="font-mono text-[10px] text-[var(--muted)] hidden sm:inline">
-                  Verified
+                  Contoh
                 </span>
               </div>
             </div>
@@ -135,13 +135,15 @@ export function StatusPageShowcase() {
           {/* Action Footer */}
           <div className="px-6 py-4 border-t border-[var(--line)] bg-[var(--panel)] flex items-center justify-between">
             <span className="text-xs text-[var(--muted)]">
-              Real-time public incident communication
+              Komunikasi insiden publik secara real-time
             </span>
             <Link
-              href="/status/raytech-operational"
+              href="https://monitor.raytech.cloud/status/raytech-operational"
+              target="_blank"
+              rel="noreferrer"
               className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--cyan)] hover:underline no-underline"
             >
-              <span>View Live Status Page Demo</span>
+              <span>Buka Demo Halaman Status Aktif</span>
               <ExternalLink size={12} />
             </Link>
           </div>

@@ -29,7 +29,7 @@ export function Footer({ user }: FooterProps) {
             <strong className="font-semibold text-[#eafcff]">MONITOR</strong>
           </div>
           <p className="text-[11px] text-[var(--faint)] m-0">
-            Simple, reliable uptime monitoring for websites, APIs, and background services.
+            Monitoring uptime yang praktis dan andal untuk website, API, dan background service.
           </p>
         </div>
 
@@ -39,19 +39,19 @@ export function Footer({ user }: FooterProps) {
             href="#features"
             className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
           >
-            Features
+            Fitur
           </a>
           <a
             href="#how-it-works"
             className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
           >
-            How It Works
+            Cara Kerja
           </a>
           <a
             href="#pricing"
             className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
           >
-            Pricing
+            Harga
           </a>
           <a
             href="#faq"
@@ -63,20 +63,20 @@ export function Footer({ user }: FooterProps) {
             href="#contact"
             className="text-[var(--muted)] hover:text-[var(--text)] transition-colors no-underline"
           >
-            Contact
+            Kontak
           </a>
           <Link
             href="/status/raytech-operational"
             className="text-[var(--muted)] hover:text-[var(--cyan)] transition-colors no-underline"
           >
-            Status Demo
+            Demo Status
           </Link>
           <button
             type="button"
             onClick={handleAuth}
             className="text-[var(--muted)] hover:text-[var(--text)] transition-colors bg-transparent border-0 p-0 font-mono text-[11px] cursor-pointer"
           >
-            {user ? 'Dashboard' : 'Sign In'}
+            {user ? 'Dasbor' : 'Masuk'}
           </button>
         </div>
       </div>
@@ -91,7 +91,7 @@ export function Footer({ user }: FooterProps) {
             Syarat &amp; Ketentuan
           </Link>
           <Link href="/refund" className="hover:text-[var(--cyan)] transition-colors no-underline">
-            Kebijakan Refund
+            Kebijakan Pengembalian Dana
           </Link>
           <Link href="/contact" className="hover:text-[var(--cyan)] transition-colors no-underline">
             Bantuan &amp; Kontak
@@ -108,7 +108,7 @@ export function Footer({ user }: FooterProps) {
         </div>
 
         <div className="text-[10px] text-[var(--faint)] text-center sm:text-right">
-          <span>&copy; 2026 Raytech Cloud Services &bull; All rights reserved.</span>
+          <span>&copy; 2026 Raytech Cloud Services &bull; Hak cipta dilindungi.</span>
         </div>
       </div>
     </footer>

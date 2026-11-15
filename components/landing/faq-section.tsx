@@ -8,32 +8,32 @@ export function FAQSection() {
 
   const faqs = [
     {
-      q: 'How does Raytech Monitor detect downtime and outages?',
-      a: 'Raytech Monitor runs automated synthetic checks from our dedicated monitoring engine. Each check validates DNS resolution, connects directly to pre-verified public IPs (preventing SSRF and DNS rebinding), measures response time down to milliseconds, and confirms that HTTP response status codes match your expected range (e.g. 200–299). If a target times out or returns an error, an incident is registered immediately.',
+      q: 'Bagaimana Raytech Monitor mendeteksi downtime?',
+      a: 'Mesin pemantauan memeriksa resolusi DNS, koneksi ke IP publik yang telah divalidasi, waktu respons, dan rentang status HTTP yang Anda tentukan. Status down ditetapkan setelah dua kegagalan berturut-turut. Pemulihan juga memerlukan dua pemeriksaan HTTP yang berhasil agar gangguan sesaat tidak langsung mengubah status.',
     },
     {
-      q: 'How do alerts and notifications work?',
-      a: 'All accounts receive real-time in-app notification feeds. Pro plan accounts also receive instant email alerts via our verified Resend delivery infrastructure whenever a service goes down, followed by a recovery report as soon as the endpoint is back online.',
+      q: 'Bagaimana alert dan notifikasi bekerja?',
+      a: 'Semua akun menerima feed notifikasi dalam aplikasi. Paket Free dapat mengaktifkan email ketika monitor HTTP terkonfirmasi down dan ketika layanan pulih. Paket Pro juga mendapat email untuk Heartbeat dan peristiwa SSL, serta fasilitas test email.',
     },
     {
-      q: 'How does SSL/TLS certificate monitoring work?',
-      a: 'For HTTPS monitors on the Pro plan, Raytech Monitor inspects certificate chains on every check. It extracts issuer, subject, serial number, and expiration date. If your certificate expires or is within 14 days of expiration, a proactive warning notification is dispatched.',
+      q: 'Bagaimana pemantauan sertifikat SSL/TLS bekerja?',
+      a: 'Pemantauan SSL tersedia pada paket Pro untuk monitor HTTPS. Sistem memeriksa sertifikat setiap 12 jam, mencatat penerbit, subjek, nomor seri, dan tanggal kedaluwarsa. Peringatan dibuat ketika sertifikat tidak valid, sudah kedaluwarsa, atau memasuki batas peringatan 14 hari.',
     },
     {
-      q: 'What is a Heartbeat (Cron) monitor and when should I use it?',
-      a: 'Heartbeat monitors are designed for background processes that cannot receive incoming HTTP requests — such as database backup scripts, queue workers, nightly cron jobs, or scheduled ETL pipelines. Raytech generates a unique, secure URL. Your script simply sends an HTTP GET/POST ping upon finishing. If a ping is missed past your interval and grace period, Raytech flags an outage.',
+      q: 'Apa itu monitor Heartbeat untuk cron?',
+      a: 'Heartbeat digunakan untuk proses latar belakang seperti backup database, queue worker, cron malam, atau ETL terjadwal. Raytech menyediakan URL unik yang dipanggil melalui HTTP GET atau POST setelah tugas berjalan. Jika ping melewati interval dan grace period, sistem membuka insiden.',
     },
     {
-      q: 'How does billing work? Is there an automatic recurring charge?',
-      a: 'Raytech Monitor Pro costs Rp29.000 for 30 days during the soft launch. Renewal is manual, with no automatic recurring charge. Every verified payment adds 30 days to your account. If you renew early, the 30 days are added after your current expiration date.',
+      q: 'Bagaimana pembayaran Pro bekerja?',
+      a: 'Raytech Monitor Pro berharga Rp29.000 untuk 30 hari. Pembayaran dilakukan dengan QRIS melalui QRISGate dan tidak memakai auto-debit. Setiap pembayaran terverifikasi menambah 30 hari. Jika Anda membayar saat Pro masih aktif, 30 hari baru ditambahkan setelah tanggal berakhir yang sedang berjalan.',
     },
     {
-      q: 'What happens when my Pro subscription expires?',
-      a: 'We perform a safe, non-destructive downgrade. All your monitor configurations, custom settings, and incident history remain saved. Your account transitions to Free quotas (3 HTTP monitors, 1 Heartbeat, 1 Status Page). Your oldest 3 eligible HTTP monitors remain active on 5-minute schedules, while additional monitors are safely paused until you choose to extend Pro.',
+      q: 'Apa yang terjadi saat Pro berakhir?',
+      a: 'Akun beralih ke limit Free: 3 monitor HTTP, 1 Heartbeat, dan 1 halaman status. Semua konfigurasi dan riwayat insiden tetap tersimpan. Resource tertua sesuai kuota Free tetap aktif, sedangkan resource tambahan dijeda sampai Pro diaktifkan kembali.',
     },
     {
-      q: 'Can I cancel or request a refund?',
-      a: 'Because our 30-day passes do not auto-renew, there is no recurring subscription to cancel. Your paid access remains active through the end of the 30-day window. For billing inquiries, invoice clarifications, or resolving duplicate payment transactions, our support team provides prompt assistance via support@raytech.cloud.',
+      q: 'Bisakah saya membatalkan atau meminta pengembalian dana?',
+      a: 'Tidak ada langganan berulang yang perlu dibatalkan karena Pro tidak diperpanjang otomatis. Akses tetap aktif sampai masa 30 hari berakhir. Pembelian yang sudah terverifikasi umumnya bersifat final. Untuk transaksi ganda, kegagalan aktivasi, atau klarifikasi tagihan, hubungi support@raytech.cloud dan sertakan nomor invoice serta bukti pembayaran.',
     },
   ]
 
@@ -47,13 +47,13 @@ export function FAQSection() {
         <div className="text-center mb-14">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[2px] border border-[var(--cyan)]/30 bg-[var(--cyan)]/5 text-[var(--cyan)] font-mono text-[10px] tracking-widest uppercase mb-3">
             <HelpCircle size={12} />
-            <span>FREQUENTLY ASKED QUESTIONS</span>
+            <span>PERTANYAAN UMUM</span>
           </div>
           <h2 className="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text)] m-0">
-            Frequently asked questions.
+            Pertanyaan yang sering diajukan.
           </h2>
           <p className="text-xs sm:text-sm text-[var(--muted)] mt-2 mb-0">
-            Everything you need to know about checks, alerts, SSL, and manual 30-day billing.
+            Penjelasan tentang pemeriksaan, alert, SSL, Heartbeat, dan pembayaran manual 30 hari.
           </p>
         </div>
 

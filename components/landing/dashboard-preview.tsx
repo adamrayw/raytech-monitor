@@ -26,14 +26,14 @@ export function DashboardPreview() {
             <span className="w-2.5 h-2.5 rounded-full bg-[#fbbf24]/40 border border-[#fbbf24]/60" />
             <span className="w-2.5 h-2.5 rounded-full bg-[#4ade80]/40 border border-[#4ade80]/60" />
             <span className="ml-2 font-mono text-[10px] text-[var(--muted)] hidden sm:inline">
-              raytech-monitor.app/overview
+              monitor.raytech.cloud/app
             </span>
           </div>
 
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1 font-mono text-[9px] px-2 py-0.5 rounded-[2px] bg-[var(--cyan)]/10 text-[var(--cyan)] border border-[var(--cyan)]/30 tracking-wider">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
-              DEMO WORKSPACE PREVIEW
+              CONTOH TAMPILAN &middot; BUKAN DATA OPERASIONAL
             </span>
           </div>
         </div>
@@ -44,19 +44,19 @@ export function DashboardPreview() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60">
               <span className="block font-mono text-[9px] text-[var(--muted)] uppercase tracking-wider">
-                OVERALL STATUS
+                STATUS KESELURUHAN
               </span>
               <div className="flex items-center gap-2 mt-1">
                 <span className="w-2 h-2 rounded-full bg-[var(--green)] animate-pulse" />
                 <strong className="text-sm font-medium text-[var(--green)]">
-                  All Operational
+                  Semua Beroperasi
                 </strong>
               </div>
             </div>
 
             <div className="p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60">
               <span className="block font-mono text-[9px] text-[var(--muted)] uppercase tracking-wider">
-                30-DAY UPTIME
+                UPTIME 30 HARI
               </span>
               <strong className="block text-sm font-medium text-[var(--text)] mt-1 font-mono">
                 99.98%
@@ -65,7 +65,7 @@ export function DashboardPreview() {
 
             <div className="p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60">
               <span className="block font-mono text-[9px] text-[var(--muted)] uppercase tracking-wider">
-                AVG LATENCY
+                LATENCY RATA-RATA
               </span>
               <strong className="block text-sm font-medium text-[var(--cyan)] mt-1 font-mono">
                 42 ms
@@ -74,10 +74,10 @@ export function DashboardPreview() {
 
             <div className="p-3 rounded-[var(--radius)] border border-[var(--line)] bg-[var(--panel-2)]/60">
               <span className="block font-mono text-[9px] text-[var(--muted)] uppercase tracking-wider">
-                ACTIVE CHECKS
+                PEMERIKSAAN AKTIF
               </span>
               <strong className="block text-sm font-medium text-[var(--text)] mt-1 font-mono">
-                4 / 4 Healthy
+                4 / 4 Normal
               </strong>
             </div>
           </div>
@@ -88,11 +88,11 @@ export function DashboardPreview() {
               <div className="flex items-center gap-2">
                 <Activity size={14} className="text-[var(--cyan)]" />
                 <span className="text-xs font-medium text-[var(--text)]">
-                  Response Latency Trend (Last 24 Hours)
+                  Tren Latency Respons (24 Jam Terakhir)
                 </span>
               </div>
               <span className="font-mono text-[10px] text-[var(--muted)]">
-                Min: 34ms &middot; Max: 68ms
+                Min: 34 ms &middot; Maks: 68 ms
               </span>
             </div>
 
@@ -188,7 +188,7 @@ export function DashboardPreview() {
                 <Globe size={14} className="text-[var(--cyan)] shrink-0" />
                 <div className="truncate">
                   <strong className="block text-[var(--text)] font-medium">
-                    Public Web Gateway
+                    Gateway Web Publik
                   </strong>
                   <span className="font-mono text-[10px] text-[var(--muted)] truncate block">
                     https://signal.raytech.cloud
@@ -218,26 +218,26 @@ export function DashboardPreview() {
                 <HeartPulse size={14} className="text-[#f472b6] shrink-0" />
                 <div className="truncate">
                   <strong className="block text-[var(--text)] font-medium">
-                    PostgreSQL Backup Worker
+                    Worker Backup PostgreSQL
                   </strong>
                   <span className="font-mono text-[10px] text-[var(--muted)] truncate block">
-                    Heartbeat ping every 24h &plusmn; 15m
+                    Ping Heartbeat setiap 24 jam &plusmn; 15 menit
                   </span>
                 </div>
               </div>
               <span className="col-span-2 font-mono text-[11px] text-[var(--muted)] text-center hidden sm:block">
-                Daily
+                Harian
               </span>
               <span className="col-span-2 font-mono text-[11px] text-[var(--muted)] text-center hidden sm:block">
-                12m ago
+                12 menit lalu
               </span>
               <div className="col-span-3 flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto mt-1 sm:mt-0">
                 <span className="sm:hidden font-mono text-[10px] text-[var(--muted)]">
-                  Ping: 12m ago
+                  Ping: 12 menit lalu
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] text-[var(--green)] bg-[var(--green)]/10 border border-[var(--green)]/20">
                   <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
-                  Checked In
+                  Check-in diterima
                 </span>
               </div>
             </div>
@@ -251,23 +251,23 @@ export function DashboardPreview() {
                     SSL *.raytech.cloud
                   </strong>
                   <span className="font-mono text-[10px] text-[var(--muted)] truncate block">
-                    Let&apos;s Encrypt Authority
+                    Otoritas Let&apos;s Encrypt
                   </span>
                 </div>
               </div>
               <span className="col-span-2 font-mono text-[11px] text-[var(--muted)] text-center hidden sm:block">
-                Daily
+                Harian
               </span>
               <span className="col-span-2 font-mono text-[11px] text-[var(--cyan)] text-center hidden sm:block">
-                64d left
+                Tersisa 64 hari
               </span>
               <div className="col-span-3 flex items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto mt-1 sm:mt-0">
                 <span className="sm:hidden font-mono text-[10px] text-[var(--muted)]">
-                  64 days remaining
+                  Tersisa 64 hari
                 </span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[2px] font-mono text-[10px] text-[var(--cyan)] bg-[var(--cyan)]/10 border border-[var(--cyan)]/20">
                   <Lock size={10} />
-                  Valid Cert
+                  Sertifikat Valid
                 </span>
               </div>
             </div>

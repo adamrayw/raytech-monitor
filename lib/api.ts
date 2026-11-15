@@ -773,6 +773,7 @@ export interface SubscriptionEntitlements {
   max_status_pages: number
   ssl_monitoring: boolean
   email_alerts: boolean
+  http_incident_email_alerts: boolean
   in_app_notifications: boolean
   incident_history_days: number
   features: string[]

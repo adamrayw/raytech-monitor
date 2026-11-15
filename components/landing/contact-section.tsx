@@ -11,13 +11,13 @@ export function ContactSection() {
         {/* Section Header */}
         <div className="mb-10 text-center sm:text-left">
           <span className="font-mono text-[10px] tracking-widest text-[var(--cyan)] uppercase block mb-1.5">
-            BUSINESS IDENTITY &amp; SUPPORT
+            IDENTITAS USAHA &amp; DUKUNGAN
           </span>
           <h2 className="text-xl sm:text-2xl font-medium tracking-tight text-[var(--text)] m-0">
-            Contact Information &amp; Operations
+            Informasi Kontak &amp; Operasional
           </h2>
           <p className="text-xs text-[var(--muted)] m-0 mt-1">
-            Informasi Kontak &amp; Operasional Resmi Platform Raytech Monitor
+            Kontak dan informasi operasional resmi platform Raytech Monitor
           </p>
         </div>
 
@@ -32,7 +32,7 @@ export function ContactSection() {
                 </div>
                 <div>
                   <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-[var(--text)] m-0">
-                    Support Email
+                    Email Dukungan
                   </h3>
                   <span className="text-[10px] font-mono text-[var(--faint)] block">
                     Email Dukungan Teknis
@@ -63,7 +63,7 @@ export function ContactSection() {
                 </div>
                 <div>
                   <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-[var(--text)] m-0">
-                    Official Phone / WhatsApp
+                    Telepon / WhatsApp Resmi
                   </h3>
                   <span className="text-[10px] font-mono text-[var(--faint)] block">
                     Telepon / WhatsApp Resmi
@@ -96,7 +96,7 @@ export function ContactSection() {
                 </div>
                 <div>
                   <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-[var(--text)] m-0">
-                    Operating Business Address
+                    Alamat Operasional Usaha
                   </h3>
                   <span className="text-[10px] font-mono text-[var(--faint)] block">
                     Alamat Operasional Usaha

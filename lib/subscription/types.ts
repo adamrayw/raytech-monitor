@@ -8,6 +8,7 @@ export interface PlanLimits {
   statusPages: number
   sslMonitoring: boolean
   emailAlerts: boolean
+  httpIncidentEmailAlerts: boolean
   incidentHistoryDays: number
   customDomainSupport: boolean
 }
@@ -56,7 +57,7 @@ export interface BillingSummary {
 export interface ComparisonFeature {
   name: string
   description?: string
-  category: 'Monitoring' | 'Alerts & History' | 'Status Pages'
+  category: 'Pemantauan' | 'Alert dan riwayat' | 'Halaman status'
   free: string | boolean
   pro: string | boolean
   highlight?: boolean

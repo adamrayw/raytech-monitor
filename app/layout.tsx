@@ -14,11 +14,11 @@ const siteUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://monitor.raytech.clou
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Raytech Monitor — Website, API & Infrastructure Uptime Monitoring',
+    default: 'Raytech Monitor | Pemantauan Uptime Website dan API',
     template: '%s | Raytech Monitor',
   },
   description:
-    'Simple, reliable uptime monitoring for websites, APIs, SSL certificates, and heartbeat workers. Detect outages instantly and maintain transparent public status pages.',
+    'Pantau uptime website, API, sertifikat SSL, dan Heartbeat. Catat insiden dan bagikan status layanan melalui halaman publik.',
   keywords: [
     'uptime monitoring',
     'api monitor',
@@ -34,18 +34,18 @@ export const metadata: Metadata = {
   publisher: 'Raytech Cloud Services',
   openGraph: {
     type: 'website',
-    locale: 'en_US',
+    locale: 'id_ID',
     url: siteUrl,
     siteName: 'Raytech Monitor',
-    title: 'Raytech Monitor — Website, API & Infrastructure Monitoring',
+    title: 'Raytech Monitor | Pemantauan Website, API, dan Infrastruktur',
     description:
-      'Detect outages instantly with HTTP, SSL, and Heartbeat monitoring. Keep users informed with public status pages.',
+      'Pantau HTTP, SSL, dan Heartbeat serta bagikan status layanan melalui halaman publik.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Raytech Monitor — Website & API Uptime Monitoring',
+    title: 'Raytech Monitor | Pemantauan Uptime Website dan API',
     description:
-      'Detect outages instantly with HTTP, SSL, and Heartbeat monitoring. Transparent public status pages.',
+      'Pantau HTTP, SSL, dan Heartbeat serta sediakan halaman status publik.',
   },
   alternates: {
     canonical: '/',
@@ -69,7 +69,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en">
+    <html lang="id">
       <body>
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}

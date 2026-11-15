@@ -32,11 +32,11 @@ export function Navbar({ user }: NavbarProps) {
   }
 
   const navLinks = [
-    { label: 'Features', href: '#features' },
-    { label: 'How It Works', href: '#how-it-works' },
-    { label: 'Pricing', href: '#pricing' },
+    { label: 'Fitur', href: '#features' },
+    { label: 'Cara Kerja', href: '#how-it-works' },
+    { label: 'Harga', href: '#pricing' },
     { label: 'FAQ', href: '#faq' },
-    { label: 'Contact', href: '#contact' },
+    { label: 'Kontak', href: '#contact' },
   ]
 
   return (
@@ -74,17 +74,17 @@ export function Navbar({ user }: NavbarProps) {
                 onClick={() => router.push('/app')}
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors border-0 cursor-pointer"
               >
-                <span>Dashboard</span>
+                <span>Dasbor</span>
                 <ArrowRight size={13} />
               </button>
               <button
                 type="button"
                 onClick={handleLogout}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--radius)] text-xs font-mono text-[var(--muted)] hover:text-[#f87171] border border-[var(--line-bright)] hover:border-[#f87171]/40 bg-transparent transition-colors cursor-pointer"
-                title="Log out of Raytech Monitor"
+                title="Keluar dari Raytech Monitor"
               >
                 <LogOut size={13} />
-                <span>Log out</span>
+                <span>Keluar</span>
               </button>
             </>
           ) : (
@@ -94,14 +94,14 @@ export function Navbar({ user }: NavbarProps) {
                 onClick={handleAuthAction}
                 className="text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] transition-colors bg-transparent border-0 cursor-pointer px-2 py-1"
               >
-                Sign In
+                Masuk
               </button>
               <button
                 type="button"
                 onClick={handleAuthAction}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] hover:bg-[#a5f3fc] transition-colors border-0"
               >
-                <span>Start for Free</span>
+                <span>Mulai Gratis</span>
                 <ArrowRight size={12} />
               </button>
             </>
@@ -112,7 +112,7 @@ export function Navbar({ user }: NavbarProps) {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+          aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
           className="md:hidden p-1.5 text-[var(--muted)] hover:text-[var(--text)] bg-transparent border-0 cursor-pointer"
         >
           {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
@@ -139,7 +139,7 @@ export function Navbar({ user }: NavbarProps) {
             {user ? (
               <>
                 <div className="px-3 py-2 rounded bg-white/[0.03] border border-[var(--line)]">
-                  <p className="text-xs text-[var(--text)] font-medium truncate">{user.name || 'Account'}</p>
+                  <p className="text-xs text-[var(--text)] font-medium truncate">{user.name || 'Akun'}</p>
                   <p className="text-[10px] text-[var(--muted)] font-mono truncate">{user.email}</p>
                 </div>
                 <button
@@ -150,7 +150,7 @@ export function Navbar({ user }: NavbarProps) {
                   }}
                   className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] border-0 cursor-pointer"
                 >
-                  <span>Open Dashboard</span>
+                  <span>Buka Dasbor</span>
                   <ArrowRight size={13} />
                 </button>
                 <button
@@ -162,7 +162,7 @@ export function Navbar({ user }: NavbarProps) {
                   className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-[var(--radius)] text-xs font-mono text-[#f87171] hover:bg-[#f87171]/10 border border-[#f87171]/30 bg-transparent cursor-pointer"
                 >
                   <LogOut size={13} />
-                  <span>Log out</span>
+                  <span>Keluar</span>
                 </button>
               </>
             ) : (
@@ -175,7 +175,7 @@ export function Navbar({ user }: NavbarProps) {
                   }}
                   className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-[var(--radius)] text-xs font-medium text-[var(--bg)] bg-[var(--cyan)] border-0"
                 >
-                  <span>Start for Free</span>
+                  <span>Mulai Gratis</span>
                   <ArrowRight size={13} />
                 </button>
                 <button
@@ -186,7 +186,7 @@ export function Navbar({ user }: NavbarProps) {
                   }}
                   className="w-full py-2 px-3 rounded-[var(--radius)] text-xs font-mono text-[var(--muted)] hover:text-[var(--text)] border border-[var(--line-bright)] bg-transparent"
                 >
-                  Sign In
+                  Masuk
                 </button>
               </>
             )}

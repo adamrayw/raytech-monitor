@@ -177,6 +177,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
 
   const isPro = subscription?.plan === 'pro' || subscription?.legacy_override === true
   const emailEntitled = subscription?.entitlements?.email_alerts ?? isPro
+  const httpEmailEntitled =
+    subscription?.entitlements?.http_incident_email_alerts ?? true
   const isMasterEnabled = prefs.email_enabled
 
   return (
@@ -197,12 +199,12 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
         </button>
       </div>
 
-      {/* Pro Email Alert Entitlement Notice */}
+      {/* Email entitlement notice */}
       {!emailEntitled && (
         <div
           style={{
-            background: '#1d1215',
-            border: '1px solid #552b35',
+            background: 'rgba(103, 232, 249, 0.04)',
+            border: '1px solid rgba(103, 232, 249, 0.2)',
             borderRadius: 'var(--radius)',
             padding: '14px 18px',
             marginBottom: 20,
@@ -213,11 +215,11 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
           }}
         >
           <div>
-            <strong style={{ color: 'var(--red)', display: 'block', fontSize: 13, marginBottom: 3 }}>
-              Email Alerts are a Pro Plan Feature
+            <strong style={{ color: 'var(--cyan)', display: 'block', fontSize: 13, marginBottom: 3 }}>
+              HTTP incident email is included on Free
             </strong>
             <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
-              In-app notifications remain fully active on your Free plan. Upgrade to Pro to receive instant transactional email alerts upon service downtime, recovery, and certificate expiration.
+              Free accounts can receive email when an HTTP monitor goes down and recovers. Pro adds Heartbeat and SSL email alerts plus test-email verification.
             </p>
           </div>
           <button
@@ -333,22 +335,16 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
           <div className="ssl-toggle-label">
             <strong style={{ fontSize: 14 }}>Enable email alerts</strong>
             <small>
-              Master switch for all transactional email alerts. When disabled, no
-              emails will be sent. In-app notifications remain active.
+              Master switch for email alerts included in your plan. When disabled,
+              no monitoring emails will be sent. In-app notifications remain active.
             </small>
           </div>
-          <label className="ssl-switch" aria-label="Toggle master email alerts" title={!emailEntitled ? 'Pro plan required' : undefined}>
+          <label className="ssl-switch" aria-label="Toggle master email alerts">
             <input
               type="checkbox"
-              checked={isMasterEnabled && emailEntitled}
-              disabled={!emailEntitled || saving}
-              onChange={() => {
-                if (!emailEntitled) {
-                  onShowToast('Email alerts require the Pro plan. Please upgrade at Settings > Billing.')
-                  return
-                }
-                handleToggle('email_enabled')
-              }}
+              checked={isMasterEnabled && httpEmailEntitled}
+              disabled={!httpEmailEntitled || saving}
+              onChange={() => handleToggle('email_enabled')}
             />
             <span className="ssl-slider" />
           </label>
@@ -375,6 +371,7 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                   <input
                     type="checkbox"
                     checked={prefs.http_down_enabled}
+                    disabled={saving}
                     onChange={() => handleToggle('http_down_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -390,6 +387,7 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                   <input
                     type="checkbox"
                     checked={prefs.http_recovered_enabled}
+                    disabled={saving}
                     onChange={() => handleToggle('http_recovered_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -410,7 +408,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                 <label className="ssl-switch" aria-label="Toggle Heartbeat Missed alerts">
                   <input
                     type="checkbox"
-                    checked={prefs.heartbeat_missed_enabled}
+                    checked={prefs.heartbeat_missed_enabled && emailEntitled}
+                    disabled={!emailEntitled || saving}
                     onChange={() => handleToggle('heartbeat_missed_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -425,7 +424,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                 <label className="ssl-switch" aria-label="Toggle Heartbeat Recovered alerts">
                   <input
                     type="checkbox"
-                    checked={prefs.heartbeat_recovered_enabled}
+                    checked={prefs.heartbeat_recovered_enabled && emailEntitled}
+                    disabled={!emailEntitled || saving}
                     onChange={() => handleToggle('heartbeat_recovered_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -446,7 +446,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                 <label className="ssl-switch" aria-label="Toggle SSL Expiring alerts">
                   <input
                     type="checkbox"
-                    checked={prefs.ssl_expiring_enabled}
+                    checked={prefs.ssl_expiring_enabled && emailEntitled}
+                    disabled={!emailEntitled || saving}
                     onChange={() => handleToggle('ssl_expiring_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -461,7 +462,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                 <label className="ssl-switch" aria-label="Toggle SSL Expired alerts">
                   <input
                     type="checkbox"
-                    checked={prefs.ssl_expired_enabled}
+                    checked={prefs.ssl_expired_enabled && emailEntitled}
+                    disabled={!emailEntitled || saving}
                     onChange={() => handleToggle('ssl_expired_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -476,7 +478,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                 <label className="ssl-switch" aria-label="Toggle SSL Invalid alerts">
                   <input
                     type="checkbox"
-                    checked={prefs.ssl_invalid_enabled}
+                    checked={prefs.ssl_invalid_enabled && emailEntitled}
+                    disabled={!emailEntitled || saving}
                     onChange={() => handleToggle('ssl_invalid_enabled')}
                   />
                   <span className="ssl-slider" />
@@ -491,7 +494,8 @@ export default function SettingsView({ user, onShowToast }: SettingsViewProps) {
                 <label className="ssl-switch" aria-label="Toggle SSL Renewed alerts">
                   <input
                     type="checkbox"
-                    checked={prefs.ssl_recovered_enabled}
+                    checked={prefs.ssl_recovered_enabled && emailEntitled}
+                    disabled={!emailEntitled || saving}
                     onChange={() => handleToggle('ssl_recovered_enabled')}
                   />
                   <span className="ssl-slider" />
